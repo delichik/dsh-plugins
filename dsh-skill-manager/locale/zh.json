@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "技能管理",
+    "description": "在「设置 → 技能管理」中安装、查看和删除用户级 skill。支持包含 SKILL.md 的文件夹或单个 Markdown 文件。"
+  }
+}

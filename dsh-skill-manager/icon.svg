@@ -1,0 +1,19 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect x="12" y="5" width="18" height="22" rx="4.5" fill="#A9D8FF"/>
+  <rect x="12" y="5" width="18" height="22" rx="4.5" fill="url(#dsh-skill-manager-back)"/>
+  <rect x="6" y="9" width="20" height="22" rx="5" fill="url(#dsh-skill-manager-front)"/>
+  <path d="M16 14.1L17.72 18.28L21.9 20L17.72 21.72L16 25.9L14.28 21.72L10.1 20L14.28 18.28L16 14.1Z" fill="#FFFFFF"/>
+  <path d="M22.3 27.4H27.3" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round"/>
+  <path d="M24.8 24.9V29.9" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round"/>
+  <defs>
+    <linearGradient id="dsh-skill-manager-back" x1="14" y1="5" x2="29" y2="26.5" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#9FE5E0"/>
+      <stop offset="1" stop-color="#8CBDEB"/>
+    </linearGradient>
+    <linearGradient id="dsh-skill-manager-front" x1="8" y1="8.5" x2="26.5" y2="31" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#62D8CC"/>
+      <stop offset="0.48" stop-color="#4C9FEA"/>
+      <stop offset="1" stop-color="#4A60E4"/>
+    </linearGradient>
+  </defs>
+</svg>

@@ -6,6 +6,7 @@
 | --- | --- |
 | [dsh-global-prompt](./dsh-global-prompt/) | 在「设置 → 全局提示词」里写一段全局系统提示，所有会话、Agent 和子代理共用。 |
 | [dsh-mcp-manager](./dsh-mcp-manager/) | 在「设置 → MCP 服务器」里添加、测试、启停和管理 MCP 服务器，为会话提供外部工具。 |
+| [dsh-skill-manager](./dsh-skill-manager/) | 在「设置 → 技能管理」里从本机路径或公开 GitHub 仓库链接安装、查看和删除用户级 skill。 |
 
 ## 安装
 
@@ -32,6 +33,10 @@ DSH 会把插件链接进当前 profile。更新这里的文件后，在插件�
 ### dsh-mcp-manager
 
 安装后在「设置 → MCP 服务器」里点「添加服务器」，可以连接远程 Streamable HTTP 端点或启动本地 stdio 命令。页面会实时显示连接状态和工具数量，支持测试连接、重启、编辑、启停和删除，不必手写 profile 配置。令牌和标记为凭据的请求头、环境变量保存在 DSH 凭据库，不写入配置文件。详细说明、安全提示和当前限制见 [插件 README](./dsh-mcp-manager/README.md)。
+
+### dsh-skill-manager
+
+安装后在「设置 → 技能管理」里把本机包含 `SKILL.md` 的文件夹、单个 `.md` 文件，或公开的 GitHub 仓库链接（自动选取仓库里的 skill 文件夹并下载）安装为用户级 skill，查看所有可用 skill 的说明和指令正文，并删除用户目录里的 skill。安装或删除提交后会立即通知 DSH 技能注册表刷新缓存，列表当场更新，无需手动点「刷新」。多 skill 仓库可粘贴具体的 `/tree/分支/目录` 链接。内置、项目和其他来源只读；删除前有二次确认，无法删除用户目录之外的 skill。详细说明见 [插件 README](./dsh-skill-manager/README.md)。
 
 ## 新增插件
 
