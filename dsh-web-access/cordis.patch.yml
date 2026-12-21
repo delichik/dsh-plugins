@@ -1,0 +1,9 @@
+- insert:
+    - id: web-access
+      name: '@local/dsh-web-access'
+      config:
+        enabled: false
+        scope: loopback
+        customHost: ''
+        port: 8787
+        passwordEnabled: false
