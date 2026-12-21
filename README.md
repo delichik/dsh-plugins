@@ -5,6 +5,7 @@
 | 插件 | 用途 |
 | --- | --- |
 | [dsh-global-prompt](./dsh-global-prompt/) | 在「设置 → 全局提示词」里写一段全局系统提示，所有会话、Agent 和子代理共用。 |
+| [dsh-mcp-manager](./dsh-mcp-manager/) | 在「设置 → MCP 服务器」里添加、测试、启停和管理 MCP 服务器，为会话提供外部工具。 |
 
 ## 安装
 
@@ -27,6 +28,10 @@ DSH 会把插件链接进当前 profile。更新这里的文件后，在插件�
 ### dsh-global-prompt
 
 安装后在「设置 → 全局提示词」里启用、停用和编辑提示词，点「保存」后在下一次模型请求生效，不用重启。配置保存在当前 profile，卸载插件前可以先备份提示词。详细说明见 [插件 README](./dsh-global-prompt/README.md)。
+
+### dsh-mcp-manager
+
+安装后在「设置 → MCP 服务器」里点「添加服务器」，可以连接远程 Streamable HTTP 端点或启动本地 stdio 命令。页面会实时显示连接状态和工具数量，支持测试连接、重启、编辑、启停和删除，不必手写 profile 配置。令牌和标记为凭据的请求头、环境变量保存在 DSH 凭据库，不写入配置文件。详细说明、安全提示和当前限制见 [插件 README](./dsh-mcp-manager/README.md)。
 
 ## 新增插件
 

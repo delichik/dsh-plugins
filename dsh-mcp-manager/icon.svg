@@ -1,0 +1,14 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="dsh-mcp-manager-shell" x1="8" y1="4.5" x2="29" y2="31" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4FC3E8"/>
+      <stop offset="0.52" stop-color="#5287E8"/>
+      <stop offset="1" stop-color="#6C5CE7"/>
+    </linearGradient>
+  </defs>
+  <path d="M18 3.6L30.1 10.5V23.4L18 30.3L5.9 23.4V10.5L18 3.6Z" fill="url(#dsh-mcp-manager-shell)"/>
+  <path d="M13.1 10.2V14.4M22.9 10.2V14.4" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M10.8 14.4H25.2V17.7C25.2 21.6608 21.9608 24.9 18 24.9C14.0392 24.9 10.8 21.6608 10.8 17.7V14.4Z" fill="#FFFFFF"/>
+  <path d="M18 24.9V28.2" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="18" cy="29.1" r="1.5" fill="#FFFFFF"/>
+</svg>
