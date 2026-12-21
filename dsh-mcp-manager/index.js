@@ -14,7 +14,7 @@ export const inject = ['mcpManager']
 
 export const Config = z.object({
   servers: z.dict(z.any())
-    .description('MCP servers owned by this plugin, keyed by server name. Managed from Settings → MCP servers.')
+    .description('MCP servers managed by this plugin, keyed by server name. These are configured in Settings → MCP servers.')
     .default({})
     .volatile(),
 })

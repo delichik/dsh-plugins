@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Web access",
-    "description": "Open a configurable access entry for the current DSH Web UI in Settings → Web access: loopback, LAN, or one specific address, optionally protected by an access password. The password lives in DSH's credential store, not in plugin config."
+    "description": "Provides a configurable access entry for the current DSH Web UI in Settings → Web access. The entry can listen on loopback, the LAN, or a specific address, with optional access password protection. The password is stored in the DSH credential store and is not written to plugin configuration."
   }
 }

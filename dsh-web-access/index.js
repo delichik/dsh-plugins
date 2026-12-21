@@ -24,15 +24,15 @@ export const inject = ['connection', 'connection.authentication', 'webServer', '
 
 export const Config = z.object({
   enabled: z.boolean()
-    .description('Start the access gateway. Turning it off closes the gateway listener.')
+    .description('Whether to start the access gateway. When disabled, the gateway listener is closed.')
     .default(false)
     .volatile(),
   scope: z.union([z.const('loopback'), z.const('lan'), z.const('custom')])
-    .description('Listen on loopback only, on every IPv4 interface, or on one specific local address.')
+    .description('The listen scope: loopback only, all IPv4 interfaces, or one specific local address.')
     .default('loopback')
     .volatile(),
   customHost: z.string()
-    .description('IPv4 or IPv6 literal to bind when scope is "custom".')
+    .description('The IPv4 or IPv6 literal to bind when scope is "custom".')
     .default('')
     .volatile(),
   port: z.natural()
@@ -42,7 +42,7 @@ export const Config = z.object({
     .default(8787)
     .volatile(),
   passwordEnabled: z.boolean()
-    .description('Require the access password stored under DSH_WEB_ACCESS_PASSWORD.')
+    .description('Whether to require the access password stored under DSH_WEB_ACCESS_PASSWORD.')
     .default(false)
     .volatile(),
 })

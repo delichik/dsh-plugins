@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Skill manager",
-    "description": "Install, inspect, and remove user-level skills in Settings → Skill manager. Supports folders containing SKILL.md or a single Markdown file."
+    "description": "Installs, inspects, and removes user-level skills in Settings → Skill manager. Supports folders containing SKILL.md and single Markdown files."
   }
 }

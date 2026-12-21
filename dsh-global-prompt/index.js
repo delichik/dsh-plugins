@@ -20,11 +20,11 @@ export const inject = ['systemPrompt']
 
 export const Config = z.object({
   enabled: z.boolean()
-    .description('Inject the prompt. Turning it off keeps the saved text.')
+    .description('Whether to inject the prompt. When disabled, the saved text is retained.')
     .default(true)
     .volatile(),
   prompt: z.string()
-    .description('Text added to the system prompt as-is. Empty or whitespace-only text is ignored.')
+    .description('Text added verbatim to the system prompt. Empty or whitespace-only text is ignored.')
     .default('')
     .volatile(),
 })
