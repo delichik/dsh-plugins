@@ -1,0 +1,6 @@
+- insert:
+    - id: global-prompt
+      name: '@local/dsh-global-prompt'
+      config:
+        enabled: true
+        prompt: ''

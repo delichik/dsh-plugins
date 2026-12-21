@@ -1,0 +1,39 @@
+# DSH 插件
+
+本机自用的 DeepSeek Harness 插件，放在 `D:\workspace\dsh-plugins`。一个子目录就是一个插件，彼此独立。
+
+| 插件 | 用途 |
+| --- | --- |
+| [dsh-global-prompt](./dsh-global-prompt/) | 在「设置 → 全局提示词」里写一段全局系统提示，所有会话、Agent 和子代理共用。 |
+
+## 安装
+
+在 DSH 的「插件」页点「添加插件」，选本地目录，填入要装的插件目录，例如：
+
+```text
+D:\workspace\dsh-plugins\dsh-global-prompt
+```
+
+命令行里装了 `dsh` 的话也可以：
+
+```powershell
+dsh plugin add D:\workspace\dsh-plugins\dsh-global-prompt
+```
+
+DSH 会把插件链接进当前 profile。更新这里的文件后，在插件页把对应插件关掉再打开，或重启 DSH 即可。卸载也在插件页操作。
+
+## 插件列表
+
+### dsh-global-prompt
+
+安装后在「设置 → 全局提示词」里启用、停用和编辑提示词，点「保存」后在下一次模型请求生效，不用重启。配置保存在当前 profile，卸载插件前可以先备份提示词。详细说明见 [插件 README](./dsh-global-prompt/README.md)。
+
+## 新增插件
+
+1. 在仓库根目录新建插件目录，目录名与 `package.json` 的包名对应，例如 `dsh-my-plugin` / `@local/dsh-my-plugin`。
+2. 每个插件至少包含 `package.json`、`cordis.patch.yml`、`index.js` 和 `README.md`。需要浏览器界面时再加 `client.js` 及图标、语言文件。
+3. 在 `package.json` 的 `engines.dsh` 写明支持的 DSH 版本。打包进 `files` 的内容应和实际运行用的文件一致。
+4. 第三方依赖装在该插件自己的目录里：进入目录运行 `pnpm install --prod`。`node_modules/` 不入库，`pnpm-lock.yaml` 入库。
+5. 在根 README 的插件表和「插件列表」里补上新插件。
+
+仓库的 `.gitignore` 已忽略各插件目录下的 `node_modules/`。
