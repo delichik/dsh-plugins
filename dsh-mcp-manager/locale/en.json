@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "MCP servers",
-    "description": "Add, test, enable, disable, and manage MCP servers in Settings → MCP servers to provide external tools for sessions."
+    "description": "Manage external MCP servers in Settings → MCP servers to provide tools for sessions."
   }
 }

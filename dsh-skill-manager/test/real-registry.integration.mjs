@@ -6,7 +6,7 @@
  *
  * It mounts DSH's real Cordis SkillRegistry and FileSystemSkillProvider on a
  * disposable home, registers this bundle's routes through apply(), and drives
- * install -> list -> detail -> delete over those routes. The provider's host
+ * install -> list -> delete over those routes. The provider's host
  * watcher is deliberately switched off, so a passing install proves that the
  * bundle's own invalidation signal updates the registry immediately rather
  * than relying on a watcher race. It never opens a port or touches the user's
@@ -123,36 +123,35 @@ try {
   ])
   console.log('PASS initial real catalog shows the bundled skill as read-only')
 
-  // Read-only skills can be inspected but never removed.
-  const bundledDetail = await call(ROUTES.detail, 'POST', { name: 'real-bundled-skill' })
-  assert.equal(bundledDetail.status, 200)
-  assert.match(bundledDetail.json.skill.content, /Instructions for the real registry integration check/)
+  // Summaries stay compact and read-only skills can never be removed.
+  assert.deepEqual(initial.json.skills[0], {
+    name: 'real-bundled-skill', source: 'bundled', managed: false, format: 'external',
+  })
+  assert.equal(Object.hasOwn(ROUTES, 'detail'), false)
+  assert.equal(Object.hasOwn(initial.json.skills[0], 'content'), false)
   const bundledDelete = await call(ROUTES.remove, 'POST', { name: 'real-bundled-skill' })
   assert.equal(bundledDelete.status, 403)
   assert.equal(bundledDelete.json.error.code, 'SKILL_NOT_MANAGED')
   assert.equal(existsSync(bundledSkillFile), true)
-  console.log('PASS bundled skill detail works and deletion is refused')
+  console.log('PASS bundled skill summary stays compact and deletion is refused')
 
   // Install a folder bundle; the real watcher must make the registry observe it.
   const bundleSource = path.join(sources, 'source-folder-name')
   const sourceBody = skillMarkdown(
     'real-integration-skill',
     'A user skill installed through the real integration check.',
-    'whenToUse: When verifying install, list, detail, and delete.\ndisable-model-invocation: true\n',
+    'whenToUse: When verifying install, list, and delete.\ndisable-model-invocation: true\n',
   )
   await writeSkill(path.join(bundleSource, 'SKILL.md'), sourceBody)
   await writeSkill(path.join(bundleSource, 'references', 'guide.md'), 'Bundled reference for the integration skill.\n')
   const installed = await call(ROUTES.install, 'POST', { path: bundleSource })
   assert.equal(installed.status, 200, JSON.stringify(installed.json))
   assert.equal(installed.json.ok, true)
-  assert.equal(installed.json.synced, true, 'the real registry observed the install immediately without a watcher')
-  assert.equal(installed.json.skill.name, 'real-integration-skill')
-  assert.equal(installed.json.skill.source, 'user-dsh')
-  assert.equal(installed.json.skill.provider, 'filesystem')
-  assert.equal(installed.json.skill.managed, true)
-  assert.equal(installed.json.skill.format, 'directory')
-  assert.deepEqual(installed.json.skill.invocation, { modelInvocable: false, userInvocable: true })
-  assert.equal(installed.json.skill.whenToUse, 'When verifying install, list, detail, and delete.')
+  assert.equal(installed.json.synced, true)
+  assert.equal(installed.json.disabled, false)
+  assert.deepEqual(installed.json.skill, {
+    name: 'real-integration-skill', source: 'user-dsh', managed: true, format: 'directory',
+  })
   assert.equal(await readFile(path.join(expectedRoot, 'real-integration-skill', 'SKILL.md'), 'utf8'), sourceBody)
   assert.equal(await readFile(path.join(expectedRoot, 'real-integration-skill', 'references', 'guide.md'), 'utf8'), 'Bundled reference for the integration skill.\n')
   assert.equal(await readFile(path.join(bundleSource, 'SKILL.md'), 'utf8'), sourceBody)
@@ -162,21 +161,15 @@ try {
   const afterInstall = await call(ROUTES.catalog)
   assert.equal(afterInstall.json.ok, true)
   const listed = afterInstall.json.skills.find(skill => skill.name === 'real-integration-skill')
-  assert.ok(listed)
-  assert.equal(listed.managed, true)
-  assert.equal(listed.source, 'user-dsh')
-  assert.equal(listed.provider, 'filesystem')
-  assert.equal(listed.format, 'directory')
-  assert.equal(listed.whenToUse, 'When verifying install, list, detail, and delete.')
-  assert.equal(Object.hasOwn(listed, 'content'), false)
+  assert.deepEqual(listed, {
+    name: 'real-integration-skill', source: 'user-dsh', managed: true, format: 'directory',
+  })
   assert.equal(afterInstall.json.skills.length, 2)
 
-  const detail = await call(ROUTES.detail, 'POST', { name: 'real-integration-skill' })
-  assert.equal(detail.status, 200)
-  assert.equal(detail.json.skill.content, '# real-integration-skill\n\nInstructions for the real registry integration check.')
-  assert.equal(detail.json.skill.managed, true)
-  assert.deepEqual(detail.json.skill.invocation, { modelInvocable: false, userInvocable: true })
-  console.log('PASS catalog and detail read the installed skill from the real registry')
+  const loaded = await ctx.skills.get('real-integration-skill')
+  assert.equal(loaded.managed, undefined, 'SkillDefinition has no manager ownership field')
+  assert.equal(loaded.content, '# real-integration-skill\n\nInstructions for the real registry integration check.')
+  console.log('PASS compact catalog marks the installed skill manageable while DSH still loads it')
 
   // A second install cannot overwrite it.
   const duplicate = await call(ROUTES.install, 'POST', { path: bundleSource })
@@ -202,13 +195,11 @@ try {
   const flat = await call(ROUTES.install, 'POST', { path: flatFile })
   assert.equal(flat.status, 200, JSON.stringify(flat.json))
   assert.equal(flat.json.synced, true)
-  assert.equal(flat.json.skill.name, 'real-flat-skill')
-  assert.equal(flat.json.skill.format, 'flat')
-  assert.equal(flat.json.skill.managed, true)
-  assert.deepEqual(flat.json.skill.invocation, { modelInvocable: true, userInvocable: false })
+  assert.deepEqual(flat.json.skill, {
+    name: 'real-flat-skill', source: 'user-dsh', managed: true, format: 'flat',
+  })
   assert.equal(await readFile(path.join(expectedRoot, 'real-flat-skill.md'), 'utf8'), flatBody)
-  const flatDetail = await call(ROUTES.detail, 'POST', { name: 'real-flat-skill' })
-  assert.equal(flatDetail.json.skill.name, 'real-flat-skill')
+  assert.equal((await ctx.skills.get('real-flat-skill')).name, 'real-flat-skill')
   assert.equal((await call(ROUTES.catalog)).json.skills.length, 3)
   console.log('PASS flat Markdown skill installs and loads through the real registry')
 
@@ -224,7 +215,7 @@ try {
   assert.equal(existsSync(path.join(expectedRoot, 'real-flat-skill.md')), false)
   const finalCatalog = await call(ROUTES.catalog)
   assert.deepEqual(finalCatalog.json.skills.map(skill => skill.name), ['real-bundled-skill'])
-  assert.equal((await call(ROUTES.detail, 'POST', { name: 'real-integration-skill' })).status, 404)
+  assert.equal(await ctx.skills.get('real-integration-skill'), undefined)
   assert.deepEqual((await readdir(path.join(tempHome))).filter(name => name.startsWith('.skill-manager-')), [])
   assert.equal(unexpected.length, 0)
   console.log('PASS folder and flat deletions refresh the real registry without a filesystem watcher; cleanup left no staging files')
@@ -263,22 +254,20 @@ try {
   const remoteManager = new SkillManager({
     skills: ctx.skills,
     root: expectedRoot,
-    catalogTimeoutMs: 4000,
-    catalogPollIntervalMs: 50,
     onCatalogChanged: () => { invalidateForRemoteInstall() },
     remote: { fetch: fakeGitHub },
   })
   const remoteResult = await remoteManager.install('https://github.com/example/remote-demo')
   assert.equal(remoteResult.synced, true)
-  assert.equal(remoteResult.skill.name, 'remote-demo')
-  assert.equal(remoteResult.skill.managed, true)
-  assert.equal(remoteResult.skill.source, 'user-dsh')
+  assert.equal(remoteResult.disabled, false)
+  assert.deepEqual(remoteResult.skill, {
+    name: 'remote-demo', source: 'user-dsh', managed: true, format: 'directory',
+  })
   assert.equal(await readFile(path.join(expectedRoot, 'remote-demo', 'SKILL.md'), 'utf8'), remoteBody)
   assert.equal((await call(ROUTES.catalog)).json.skills.some(skill => skill.name === 'remote-demo' && skill.managed), true)
-  const remoteDetail = await call(ROUTES.detail, 'POST', { name: 'remote-demo' })
-  assert.equal(remoteDetail.status, 200)
-  assert.equal(remoteDetail.json.skill.description, 'A fake GitHub skill for the real registry check.')
-  assert.match(remoteDetail.json.skill.content, /Instructions for the real registry integration check/)
+  const remoteLoaded = await ctx.skills.get('remote-demo')
+  assert.equal(remoteLoaded.description, 'A fake GitHub skill for the real registry check.')
+  assert.match(remoteLoaded.content, /Instructions for the real registry integration check/)
   const remoteRemoved = await call(ROUTES.remove, 'POST', { name: 'remote-demo' })
   assert.equal(remoteRemoved.status, 200, JSON.stringify(remoteRemoved.json))
   assert.equal(remoteRemoved.json.synced, true)

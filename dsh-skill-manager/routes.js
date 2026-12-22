@@ -1,6 +1,6 @@
 /**
  * Authenticated Fetch routes used by the Skill manager Settings page.
- * All four routes call the same SkillManager instance that owns the storage rules.
+ * All three routes call the same SkillManager instance that owns the storage rules.
  */
 import { SkillManagerError } from './manager.js'
 
@@ -8,7 +8,6 @@ export const ROUTE_PREFIX = '/api/skill-manager'
 
 export const ROUTES = Object.freeze({
   catalog: `${ROUTE_PREFIX}/catalog`,
-  detail: `${ROUTE_PREFIX}/detail`,
   install: `${ROUTE_PREFIX}/install`,
   remove: `${ROUTE_PREFIX}/delete`,
 })
@@ -79,10 +78,6 @@ export function createRouteHandlers(manager, options = {}) {
 
   return {
     catalog: handled(async () => manager.list()),
-    detail: handled(async (request) => {
-      const body = await readJson(request)
-      return { skill: await manager.detail(body.name) }
-    }),
     install: handled(async (request) => {
       const body = await readJson(request)
       return manager.install(body.path)

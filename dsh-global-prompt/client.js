@@ -21,18 +21,16 @@ window.__ModuleLoader__.load({
     const zh = {
       title: '全局提示词',
       loading: '正在读取…',
-      unavailable: '当前无法读取配置，请确认插件已启用。',
-      readOnly: '当前配置为只读，无法修改。',
-      scopeText: '为所有会话、Agent 和子代理统一添加系统提示词。',
+      unavailable: '无法读取配置，请确认插件已启用。',
+      readOnly: '配置为只读，无法修改。',
       enableLabel: '启用全局提示词',
-      enableHint: '关闭后提示词暂停生效，已保存的内容将保留。',
       promptLabel: '全局提示词',
-      promptHint: '提示词将按原文发送给模型，{{变量}} 不会被替换；留空则不添加。',
-      placeholder: '例如：请先给出结论，再说明依据。',
+      promptHint: '原文发送，{{变量}} 不替换。',
+      placeholder: '先给结论，再说明依据。',
       charCount: '{count} 个字符',
       unsaved: '有未保存的修改',
       saved: '已保存。',
-      saveFailed: '保存失败，所填内容仍保留在输入框中，请重试。',
+      saveFailed: '保存失败，修改仍保留在输入框中，请重试。',
       save: '保存',
       saving: '保存中…',
       discard: '放弃更改',
@@ -42,21 +40,19 @@ window.__ModuleLoader__.load({
     const en = {
       title: 'Global prompt',
       loading: 'Loading settings…',
-      unavailable: 'The configuration cannot be loaded at this time. Confirm that the plugin is enabled.',
-      readOnly: 'This configuration is read-only and cannot be modified.',
-      scopeText: 'Adds a shared system prompt for all sessions, agents, and subagents.',
+      unavailable: 'Could not load settings. Check that the plugin is enabled.',
+      readOnly: 'Settings are read-only.',
       enableLabel: 'Enable global prompt',
-      enableHint: 'When disabled, the prompt is suspended and the saved text is retained.',
       promptLabel: 'Global prompt',
-      promptHint: 'The text is sent to the model verbatim, and {{variables}} are not substituted. Leave it blank to add nothing.',
-      placeholder: 'For example: State the conclusion first, then explain the rationale.',
+      promptHint: 'Sent as written; {{variables}} are not replaced.',
+      placeholder: 'Give the conclusion first, then the reasoning.',
       charCount: '{count} characters',
       unsaved: 'Unsaved changes',
       saved: 'Saved.',
-      saveFailed: 'Save failed. Your edits remain in the text box; please try again.',
+      saveFailed: 'Save failed. Your edits are still in the box; try again.',
       save: 'Save',
       saving: 'Saving…',
-      discard: 'Discard changes',
+      discard: 'Discard',
       formLabel: 'Global prompt settings',
     }
 
@@ -385,7 +381,6 @@ window.__ModuleLoader__.load({
       const previousAcceptedKey = useRef(acceptedKey)
       const baseId = useId()
       const enableLabelId = `${baseId}-enable-label`
-      const enableHintId = `${baseId}-enable-hint`
       const promptId = `${baseId}-prompt`
       const promptHintId = `${baseId}-prompt-hint`
       const feedback = `${baseId}-feedback`
@@ -416,9 +411,7 @@ window.__ModuleLoader__.load({
       }, [acceptedKey])
 
       const header = h('header', { className: 'dsh-gp-header' },
-        h('h2', { className: 'dsh-gp-title' }, t('title')),
-        h('p', { className: 'dsh-gp-description' }, t('scopeText')),
-      )
+        h('h2', { className: 'dsh-gp-title' }, t('title')))
 
       if (state.status === 'loading') {
         return h('div', { className: 'dsh-gp-root' },
@@ -508,7 +501,6 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dsh-gp-row' },
             h('div', { className: 'dsh-gp-copy' },
               h('span', { id: enableLabelId, className: 'dsh-gp-label' }, t('enableLabel')),
-              h('p', { id: enableHintId, className: 'dsh-gp-hint' }, t('enableHint')),
             ),
             h('button', {
               type: 'button',
@@ -516,7 +508,6 @@ window.__ModuleLoader__.load({
               className: 'dsh-gp-switch',
               'aria-checked': draft.enabled,
               'aria-labelledby': enableLabelId,
-              'aria-describedby': enableHintId,
               disabled,
               onClick: editEnabled,
             }, h('span', { className: 'dsh-gp-thumb', 'aria-hidden': true })),

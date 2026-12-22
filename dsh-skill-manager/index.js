@@ -1,7 +1,7 @@
 /**
  * Host half of the Skill manager bundle.
  *
- * Registers four authenticated JSON routes below /api/skill-manager and a
+ * Registers three authenticated JSON routes below /api/skill-manager and a
  * provider-driven invalidation signal for the skill catalog. The browser half
  * is the management page in Settings; no built-in packages are imported or
  * modified.
@@ -43,7 +43,6 @@ export function apply(ctx) {
   })
   const definitions = [
     [ROUTES.catalog, ['GET'], handlers.catalog],
-    [ROUTES.detail, ['POST'], handlers.detail],
     [ROUTES.install, ['POST'], handlers.install],
     [ROUTES.remove, ['POST'], handlers.remove],
   ]

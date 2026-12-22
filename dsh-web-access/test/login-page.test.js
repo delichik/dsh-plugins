@@ -529,31 +529,30 @@ test('error unavailable: alert explains password not configured, directs to DSH 
   assert.notEqual(zh, en, 'unavailable state must be localized');
 });
 
-test('error unavailable: page title, heading and lead say sign-in is unavailable instead of calling the entry protected', () => {
+test('error unavailable: page title and heading say sign-in is unavailable without an extra lead', () => {
   for (const lang of ['zh', 'en']) {
     const html = renderLoginPage({ lang, error: 'unavailable' });
     const title = html.match(/<title>([^<]+)<\/title>/i)?.[1] ?? '';
     const heading = html.match(/<h1[^>]*id="login-title"[^>]*>([^<]+)<\/h1>/i)?.[1] ?? '';
-    const lead = html.match(/<p class="lead">([^<]+)<\/p>/i)?.[1] ?? '';
-    assert.ok(title.length > 0 && heading.length > 0 && lead.length > 0, 'title, heading and lead must render');
+    assert.ok(title.length > 0 && heading.length > 0, 'title and heading must render');
+    assert.ok(!html.includes('class="lead"'), 'unavailable page has no extra lead');
     if (lang === 'zh') {
       assert.match(title, /尚未设置|未设置/, 'zh title must state the password is not set');
       assert.match(heading, /尚未设置|未设置/, 'zh heading must state the password is not set');
-      assert.match(lead, /设置访问密码后|暂时无法登录/, 'zh lead must explain what is needed instead of asking for a password');
-      for (const text of [title, heading, lead]) {
+      for (const text of [title, heading]) {
         assert.doesNotMatch(text, /受保护|请输入|输入访问密码/, 'unavailable hero must not call the entry protected or ask for a password');
       }
     } else {
       assert.match(title, /not set|no access password|unavailable/i, 'en title must state the password is not set');
       assert.match(heading, /no access password|not set|unavailable/i, 'en heading must state the password is not set');
-      assert.match(lead, /once an? access password is set|sign-in is unavailable/i, 'en lead must explain what is needed instead of asking for a password');
-      for (const text of [title, heading, lead]) {
+      for (const text of [title, heading]) {
         assert.doesNotMatch(text, /protected|enter (?:the |your )?access password|enter your password/i, 'unavailable hero must not call the entry protected or ask for a password');
       }
     }
     assert.ok(!html.includes('class="transport"'), 'unavailable page must not ask visitors to enter a password over an HTTP connection');
     const normal = renderLoginPage({ lang });
     assert.ok(normal.includes('class="transport"'), 'usable login page keeps the plain-HTTP password warning');
+    assert.ok(!normal.includes('class="lead"') && !normal.includes('class="assist"') && !normal.includes('class="hint"'), 'normal login page keeps only the heading, form and transport note');
   }
 });
 

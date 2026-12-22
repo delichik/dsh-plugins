@@ -1,7 +1,7 @@
 /**
  * Browser half of the Skill manager bundle.
  *
- * Contributes one Settings page. The page is a React view over four
+ * Contributes one Settings page. The page is a React view over three
  * authenticated Host routes; the Host owns validation, copying, and guarded
  * removal, and DSH's own skill registry owns discovery and loading.
  */
@@ -18,36 +18,30 @@ window.__ModuleLoader__.load({
 
     const zh = {
       title: '技能管理',
-      subtitle: '用于安装、查看和删除用户级 Agent Skills。调用方式由 skill 的 frontmatter 决定：可由模型按需加载，也可由用户通过 /名称 手动调用。',
       installTitle: '安装 skill',
-      installLabel: 'Skill 来源（本机路径或 GitHub 链接）',
-      installPlaceholder: '例如 D:\\skills\\my-skill 或 https://github.com/owner/repo',
-      installHint: '请输入本机文件夹或 .md 文件的绝对路径，也可直接粘贴 GitHub 仓库链接。安装过程仅读取来源并复制到用户目录，不会修改原文件。',
-      installSupport: '本机来源：包含 SKILL.md 的文件夹（将连同 references、scripts 等资源一并复制），或单个 .md 文件。GitHub 来源：公开仓库，插件将自动查找其中的 skill 并下载；若仓库包含多个 skill，请粘贴指向具体文件夹的 /tree/分支/目录 链接。',
+      installLabel: '来源',
+      installPlaceholder: 'D:\\skills\\my-skill 或 GitHub 链接',
       installButton: '安装',
-      installing: '正在获取并安装…',
-      installStoragePre: '安装到',
-      installStorageUnknown: 'DSH 用户 skill 目录',
-      installSuccess: '已安装「{name}」，并已加入可用列表，可在新对话中直接使用。',
-      installSuccessDisabled: '已安装「{name}」，但其当前同时禁用了模型调用和 / 命令调用。请先编辑 SKILL.md 中的调用设置，再使用该 skill。',
+      installing: '正在安装…',
+      installSuccess: '已安装「{name}」。',
+      installSuccessDisabled: '已安装「{name}」，但调用已关闭，请编辑 SKILL.md。',
       listTitle: '可用 skill',
       listCount: '{count} 个',
       refresh: '刷新',
       refreshing: '刷新中…',
       searchLabel: '搜索 skill',
-      searchPlaceholder: '搜索名称或描述',
-      loading: '正在读取技能目录…',
-      loadFailed: '读取技能目录失败。',
-      refreshFailed: '刷新技能目录失败，当前列表可能不是最新状态。',
+      searchPlaceholder: '搜索 skill',
+      loading: '正在读取 skill…',
+      loadFailed: '读取 skill 列表失败。',
+      refreshFailed: '刷新失败，列表可能不是最新。',
       retry: '重试',
-      incomplete: '部分技能来源未完成扫描，当前列表可能不完整。',
-      emptyTitle: '暂无可用的 skill',
-      emptyHint: '请在上方填写本机 skill 的路径，安装后将在此处显示。',
+      incomplete: '部分来源未完成扫描，列表可能不完整。',
+      emptyTitle: '暂无 skill',
+      emptyHint: '从上方安装 skill。',
       noResults: '未找到与「{query}」匹配的 skill。',
       clearSearch: '清除搜索',
       badgeManaged: '用户 skill',
       badgeReadonly: '只读',
-      badgeDisabled: '调用已关闭',
       sourceUserDsh: '用户 skill 目录',
       sourceUserAgents: '共享 Agent 目录',
       sourceBundled: 'DSH 内置',
@@ -55,197 +49,155 @@ window.__ModuleLoader__.load({
       sourceCustom: '自定义目录',
       sourceRuntime: '运行时',
       sourceOther: '其他来源',
-      view: '查看',
-      hide: '收起',
-      viewSkill: '查看「{name}」的详情',
-      hideSkill: '收起「{name}」的详情',
       deleteSkill: '删除「{name}」',
       confirmDeleteSkill: '确认永久删除「{name}」',
-      detailInstructions: '指令内容',
-      detailWhen: '适用场景',
-      detailInvocation: '调用方式',
-      detailSource: '来源',
-      detailPath: '文件位置',
-      detailLoading: '正在读取指令…',
-      detailEmpty: '此 skill 没有指令正文。',
-      invBoth: '模型可调用，也可通过 / 命令调用',
-      invModelOnly: '仅模型可调用',
-      invUserOnly: '仅可通过 / 命令调用',
-      invNone: '模型和用户均不可调用',
       delete: '删除',
-      deleting: '删除中…',
-      deleteConfirmDir: '确认删除「{name}」？此操作将永久删除该 skill 的整个文件夹及附带资源，且无法撤销。',
-      deleteConfirmFlat: '确认删除「{name}」？此操作将永久删除该 Markdown 文件，且无法撤销。',
+      deleting: '正在删除…',
+      deleteConfirmDir: '删除「{name}」？将永久删除整个文件夹及附带资源，无法撤销。',
+      deleteConfirmFlat: '删除「{name}」？将永久删除此 Markdown 文件，无法撤销。',
       deleteConfirmLabel: '确认删除 {name}',
       cancel: '取消',
       confirmDelete: '确认删除',
-      deleteSuccess: '已删除「{name}」，并已从可用列表移除。',
-      storageNote: '用户 skill 保存在 {root} 中；内置、项目和其他来源的 skill 在此页面为只读。',
-      storageUnknown: '用户 skill 保存在 DSH 的用户目录中；内置、项目和其他来源的 skill 在此页面为只读。',
+      deleteSuccess: '已删除「{name}」。',
       err_INVALID_PATH: '请填写 skill 文件夹或 .md 文件的路径。',
       err_PATH_NOT_ABSOLUTE: '请填写完整的绝对路径，例如 D:\\skills\\my-skill。',
-      err_SOURCE_NOT_FOUND: '未找到该路径，请检查文件夹或文件是否存在。',
-      err_SOURCE_UNREADABLE: '无法读取来源文件或文件夹，请检查访问权限。',
-      err_SOURCE_MISSING_SKILL: '该文件夹顶层缺少 SKILL.md，不是可安装的 skill。',
-      err_SOURCE_UNSUPPORTED: '仅支持包含 SKILL.md 的文件夹，或单个 Markdown（.md）文件。',
-      err_SKILL_FILE_NEEDS_FOLDER: '请填写包含 SKILL.md 的整个文件夹路径，而非 SKILL.md 文件本身。',
-      err_UNSUPPORTED_SYMLINK: 'skill 文件夹中包含符号链接（symlink），暂不支持安装。',
-      err_SKILL_TOO_LARGE: 'skill 超出大小限制：单个 skill 最多包含 1000 个文件，总计不超过 50 MiB，说明文件不超过 1 MiB。',
-      err_MISSING_FRONTMATTER: 'skill 文件必须以 YAML frontmatter 开头，并以 --- 作为起始和结束标记。',
+      err_SOURCE_NOT_FOUND: '未找到该路径，请检查文件或文件夹是否存在。',
+      err_SOURCE_UNREADABLE: '无法读取来源，请检查访问权限。',
+      err_SOURCE_MISSING_SKILL: '该文件夹顶层缺少 SKILL.md。',
+      err_SOURCE_UNSUPPORTED: '仅支持含 SKILL.md 的文件夹或单个 .md 文件。',
+      err_SKILL_FILE_NEEDS_FOLDER: '请填写包含 SKILL.md 的文件夹路径，不要填 SKILL.md 文件本身。',
+      err_UNSUPPORTED_SYMLINK: 'skill 文件夹包含符号链接，暂不支持安装。',
+      err_SKILL_TOO_LARGE: 'skill 过大：最多 1000 个文件、总计 50 MiB，说明文件不超过 1 MiB。',
+      err_MISSING_FRONTMATTER: 'SKILL.md 须以 YAML frontmatter 开头，用 --- 作起止标记。',
       err_INVALID_FRONTMATTER: 'YAML frontmatter 无效。',
-      err_UNCLOSED_FRONTMATTER: 'YAML frontmatter 未以 --- 正确闭合。',
+      err_UNCLOSED_FRONTMATTER: 'YAML frontmatter 缺少结尾的 ---。',
       err_INVALID_YAML: 'YAML frontmatter 语法有误，请检查引号、缩进和冒号。',
-      err_FRONTMATTER_NOT_MAPPING: 'frontmatter 必须是由 name、description 等字段组成的映射，不得为列表或单个值。',
-      err_MISSING_FIELDS: 'frontmatter 缺少必填的 name 或 description 字段。',
-      err_INVALID_NAME: 'skill 名称无效：仅可使用小写字母、数字和单个连字符，例如 my-skill。',
-      err_INVALID_INVOCATION: 'disable-model-invocation 和 user-invocable 仅接受布尔值（true/false、yes/no、on/off、1/0）。',
+      err_FRONTMATTER_NOT_MAPPING: 'frontmatter 须为字段映射（如 name、description），不能是列表或单个值。',
+      err_MISSING_FIELDS: 'frontmatter 缺少必填的 name 或 description。',
+      err_INVALID_NAME: '名称无效：只能使用小写字母、数字和单个连字符，例如 my-skill。',
+      err_INVALID_INVOCATION: 'disable-model-invocation 和 user-invocable 只接受布尔值（true/false、yes/no、on/off、1/0）。',
       err_LEGACY_INVOCATION_KEY: 'frontmatter 字段 {legacy} 已不受支持，请改用 {canonical}。',
-      err_TARGET_EXISTS: '用户 skill 目录中已存在同名条目，安装未覆盖该条目。请修改来源 skill 的 name 后重新安装；若该条目已在下方列表中标为「用户 skill」，也可先将其删除。',
-      err_ALREADY_EXISTS: '已存在同名 skill，安装未覆盖已有内容。请修改来源 skill 的 name，或先处理已有条目后重新安装。',
-      err_ALREADY_EXISTS_MANAGED: '用户 skill 目录中已存在同名 skill「{name}」。请先在下方列表中将其删除，再重新安装。',
-      err_ALREADY_EXISTS_READONLY: '已存在来自{source}的同名 skill，此处为只读且无法删除。请修改来源 SKILL.md 中的 name 后重新安装。',
-      err_INSTALL_FAILED: '安装失败，未写入 skill。请检查磁盘空间和目录权限后重试。',
-      err_CATALOG_UNAVAILABLE: '当前无法读取 DSH 的技能目录，请确认 DSH 技能服务已启用。',
+      err_TARGET_EXISTS: '已有同名条目，未覆盖。请修改来源 skill 的 name 后重试；若下方标为「用户 skill」，可先删除它。',
+      err_ALREADY_EXISTS: '已有同名 skill，未覆盖。请修改来源的 name，或先处理已有条目再安装。',
+      err_ALREADY_EXISTS_MANAGED: '已有同名用户 skill「{name}」，请先删除再安装。',
+      err_ALREADY_EXISTS_READONLY: '已存在来自{source}的同名 skill（只读）。请修改来源 SKILL.md 的 name 后重试。',
+      err_INSTALL_FAILED: '安装失败，未写入 skill。请检查磁盘空间和目录权限。',
+      err_CATALOG_UNAVAILABLE: '无法读取 DSH skill 列表，请确认 skill 服务已启用。',
       err_INVALID_REQUEST: '请求格式无效。',
       err_INTERNAL: '发生意外错误，请稍后重试。',
-      err_IO_ERROR: '文件操作失败，请检查磁盘空间和目录权限后重试。',
-      err_DELETE_FAILED: '删除失败。请检查文件是否被占用，以及是否具备相应权限。',
-      err_DETAIL_FAILED: '读取 skill 内容失败，文件可能已被移动或修改。',
+      err_IO_ERROR: '文件操作失败，请检查磁盘空间和目录权限。',
+      err_DELETE_FAILED: '删除失败，请检查文件是否被占用以及权限。',
       err_SKILL_NOT_FOUND: '此 skill 已不存在，请刷新列表。',
-      err_SKILL_NOT_MANAGED: '仅可删除保存在用户 skill 目录中的 skill。',
+      err_SKILL_NOT_MANAGED: '只能删除用户目录中的 skill。',
       err_NETWORK_ERROR: '无法连接 DSH，请确认应用仍在运行。',
       err_HTTP_ERROR: '请求失败，请稍后重试。',
       err_UNKNOWN: '操作失败，请稍后重试。',
-      err_INVALID_GITHUB_URL: 'GitHub 链接格式不正确。请粘贴仓库链接（例如 https://github.com/owner/repo）或指向具体目录的 /tree/分支/目录 链接。',
-      err_UNSUPPORTED_REMOTE_URL: '当前仅支持公开的 GitHub 仓库链接（github.com）。如需安装其他网站的内容，请先下载到本机，再填写本机路径。',
-      err_REMOTE_NOT_FOUND: '未找到该 GitHub 仓库。请检查地址；暂不支持私有仓库。',
-      err_REMOTE_REF_NOT_FOUND: '未找到链接指定的分支、标签或目录。请检查链接是否有效，并确认仓库为公开仓库。',
-      err_REMOTE_RATE_LIMITED: 'GitHub 暂时限制了请求次数，请等待几分钟后重试。',
-      err_REMOTE_UNAVAILABLE: '连接 GitHub 失败或超时，请检查网络或代理设置后重试。',
+      err_INVALID_GITHUB_URL: 'GitHub 链接格式不正确，请使用仓库链接或 /tree/分支/目录 链接。',
+      err_UNSUPPORTED_REMOTE_URL: '仅支持公开的 GitHub 仓库（github.com）。其他来源请先下载到本机，再填入本机路径。',
+      err_REMOTE_NOT_FOUND: '未找到 GitHub 仓库，请检查地址；暂不支持私有仓库。',
+      err_REMOTE_REF_NOT_FOUND: '未找到链接中的分支、标签或目录。请检查链接，并确认仓库公开。',
+      err_REMOTE_RATE_LIMITED: 'GitHub 请求次数受限，请等几分钟再试。',
+      err_REMOTE_UNAVAILABLE: '无法连接 GitHub，请检查网络或代理。',
       err_REMOTE_INVALID_RESPONSE: 'GitHub 返回了无法识别的数据，请稍后重试。',
-      err_REMOTE_NO_SKILL: '该仓库中未找到 SKILL.md。请确认链接指向包含 skill 的仓库或目录。',
-      err_REMOTE_PATH_NOT_FOUND: '链接指向的目录中未直接包含 SKILL.md。请将链接细化到 skill 所在的文件夹。',
-      err_REMOTE_AMBIGUOUS_SKILL: '该仓库包含多个 skill：{candidates}。请将链接细化到其中一个文件夹，例如在仓库地址后添加 /tree/分支/skills/名称。',
-      err_REMOTE_FILE_FAILED: '无法从 GitHub 下载文件「{path}」，请稍后重试。',
-      err_REMOTE_TOO_LARGE: '远程 skill 或仓库超出大小限制：最多 1000 个文件，总计不超过 50 MiB，SKILL.md 不超过 1 MiB。也可粘贴更具体的 /tree/分支/目录 链接。',
-      err_REMOTE_UNSAFE_PATH: '远程仓库包含不安全的文件路径，安装已被拒绝。',
-      err_REMOTE_UNSUPPORTED_ENTRY: '远程 skill 包含 Git 子模块，当前不支持安装此类内容。',
+      err_REMOTE_NO_SKILL: '仓库中未找到 SKILL.md，请确认链接指向包含 skill 的仓库或目录。',
+      err_REMOTE_PATH_NOT_FOUND: '链接指向的目录中没有 SKILL.md，请指向 skill 所在文件夹。',
+      err_REMOTE_AMBIGUOUS_SKILL: '仓库包含多个 skill：{candidates}。请给出指向其中一个文件夹的 /tree/分支/目录 链接。',
+      err_REMOTE_FILE_FAILED: '无法从 GitHub 下载「{path}」，请稍后重试。',
+      err_REMOTE_TOO_LARGE: '远程 skill 超出限制：最多 1000 个文件、总计 50 MiB，SKILL.md 不超过 1 MiB。',
+      err_REMOTE_UNSAFE_PATH: '远程仓库包含不安全的文件路径，已拒绝安装。',
+      err_REMOTE_UNSUPPORTED_ENTRY: '远程 skill 包含 Git 子模块，暂不支持安装。',
     }
 
     const en = {
       title: 'Skill manager',
-      subtitle: 'Installs, inspects, and removes user-level Agent Skills. Invocation is determined by the skill frontmatter: the model loads a skill when needed, or the user calls it manually with /name.',
       installTitle: 'Install skill',
-      installLabel: 'Skill source (local path or GitHub URL)',
-      installPlaceholder: 'For example, D:\\skills\\my-skill or https://github.com/owner/repo',
-      installHint: 'Enter the absolute path of a local folder or .md file, or paste a GitHub repository URL. The source is only read and copied to the user folder; the original files are not modified.',
-      installSupport: 'Local: a folder containing SKILL.md (resources such as references and scripts are copied with it), or a single .md file. GitHub: for a public repository, the plugin locates the skill automatically and downloads it; for a repository containing multiple skills, paste a /tree/<branch>/<folder> URL that points to the specific folder.',
+      installLabel: 'Source',
+      installPlaceholder: 'D:\\skills\\my-skill or a GitHub URL',
       installButton: 'Install',
-      installing: 'Retrieving and installing…',
-      installStoragePre: 'Installs to',
-      installStorageUnknown: 'DSH user skill folder',
-      installSuccess: 'Installed "{name}". The skill has been added to Available skills and can be used directly in new conversations.',
-      installSuccessDisabled: 'Installed "{name}", but both model invocation and / command invocation are currently disabled. Edit the invocation settings in its SKILL.md before using the skill.',
+      installing: 'Installing…',
+      installSuccess: 'Installed "{name}".',
+      installSuccessDisabled: 'Installed "{name}", but invocation is disabled. Edit its SKILL.md.',
       listTitle: 'Available skills',
       listCount: '{count}',
       refresh: 'Refresh',
       refreshing: 'Refreshing…',
       searchLabel: 'Search skills',
-      searchPlaceholder: 'Search by name or description',
-      loading: 'Loading skill catalog…',
-      loadFailed: 'Failed to read the skill catalog.',
-      refreshFailed: 'Failed to refresh the skill catalog. The list may not be up to date.',
+      searchPlaceholder: 'Search skills',
+      loading: 'Loading skills…',
+      loadFailed: 'Could not load skills.',
+      refreshFailed: 'Refresh failed. The list may be out of date.',
       retry: 'Retry',
-      incomplete: 'Some skill sources were not scanned completely. The current list may be incomplete.',
-      emptyTitle: 'No skills available',
-      emptyHint: 'Enter a local skill path above. Installed skills will appear here.',
+      incomplete: 'Some sources were not scanned completely; the list may be incomplete.',
+      emptyTitle: 'No skills',
+      emptyHint: 'Install a skill above.',
       noResults: 'No skills match "{query}".',
       clearSearch: 'Clear search',
       badgeManaged: 'User skill',
       badgeReadonly: 'Read-only',
-      badgeDisabled: 'Invocation disabled',
       sourceUserDsh: 'User skill folder',
       sourceUserAgents: 'Shared agent folder',
-      sourceBundled: 'Built in to DSH',
+      sourceBundled: 'Built into DSH',
       sourceProject: 'Project',
       sourceCustom: 'Custom folder',
       sourceRuntime: 'Runtime',
       sourceOther: 'Other source',
-      view: 'View',
-      hide: 'Collapse',
-      viewSkill: 'View details for {name}',
-      hideSkill: 'Hide details for {name}',
       deleteSkill: 'Delete {name}',
       confirmDeleteSkill: 'Confirm permanent deletion of {name}',
-      detailInstructions: 'Instructions',
-      detailWhen: 'When to use',
-      detailInvocation: 'Invocation',
-      detailSource: 'Source',
-      detailPath: 'File location',
-      detailLoading: 'Loading instructions…',
-      detailEmpty: 'This skill has no instruction text.',
-      invBoth: 'Available to the model and the / command',
-      invModelOnly: 'Available to the model only',
-      invUserOnly: 'Available through the / command only',
-      invNone: 'Unavailable to both the model and the user',
       delete: 'Delete',
       deleting: 'Deleting…',
-      deleteConfirmDir: 'Delete "{name}"? This permanently removes the entire folder and its bundled resources from this computer and cannot be undone.',
-      deleteConfirmFlat: 'Delete "{name}"? This permanently removes this Markdown file and cannot be undone.',
+      deleteConfirmDir: 'Delete "{name}"? This permanently deletes the whole folder and its bundled files. It cannot be undone.',
+      deleteConfirmFlat: 'Delete "{name}"? This permanently deletes this Markdown file. It cannot be undone.',
       deleteConfirmLabel: 'Confirm deletion of {name}',
       cancel: 'Cancel',
       confirmDelete: 'Confirm deletion',
-      deleteSuccess: 'Deleted "{name}". The skill has been removed from Available skills.',
-      storageNote: 'User skills are stored in {root}. Built-in, project, and other sources are read-only on this page.',
-      storageUnknown: 'User skills are stored in the DSH user folder. Built-in, project, and other sources are read-only on this page.',
+      deleteSuccess: 'Deleted "{name}".',
       err_INVALID_PATH: 'Enter the path of a skill folder or .md file.',
       err_PATH_NOT_ABSOLUTE: 'Enter a full absolute path, for example D:\\skills\\my-skill.',
-      err_SOURCE_NOT_FOUND: 'No file or folder exists at this path. Check that it exists.',
-      err_SOURCE_UNREADABLE: 'The source file or folder could not be read. Check the access permissions.',
-      err_SOURCE_MISSING_SKILL: 'This folder has no SKILL.md at its top level and cannot be installed as a skill.',
-      err_SOURCE_UNSUPPORTED: 'Only a folder containing SKILL.md or a single Markdown (.md) file is supported.',
-      err_SKILL_FILE_NEEDS_FOLDER: 'Enter the path of the folder that contains SKILL.md, not the SKILL.md file itself.',
-      err_UNSUPPORTED_SYMLINK: 'The skill folder contains a symbolic link (symlink). Installing skills that contain symbolic links is not supported.',
-      err_SKILL_TOO_LARGE: 'The skill exceeds the size limits: a skill may contain at most 1000 files and total 50 MiB, with an instruction file of at most 1 MiB.',
-      err_MISSING_FRONTMATTER: 'The skill file must begin with a YAML frontmatter block delimited by ---.',
+      err_SOURCE_NOT_FOUND: 'No file or folder exists at this path.',
+      err_SOURCE_UNREADABLE: 'Could not read the source. Check the access permissions.',
+      err_SOURCE_MISSING_SKILL: 'This folder has no SKILL.md at its top level.',
+      err_SOURCE_UNSUPPORTED: 'Only a folder containing SKILL.md or a single .md file is supported.',
+      err_SKILL_FILE_NEEDS_FOLDER: 'Enter the path of the folder containing SKILL.md, not the file itself.',
+      err_UNSUPPORTED_SYMLINK: 'The skill folder contains a symbolic link, which is not supported.',
+      err_SKILL_TOO_LARGE: 'The skill is too large: at most 1000 files and 50 MiB in total, with instructions at most 1 MiB.',
+      err_MISSING_FRONTMATTER: 'SKILL.md must begin with YAML frontmatter delimited by ---.',
       err_INVALID_FRONTMATTER: 'The YAML frontmatter is invalid.',
-      err_UNCLOSED_FRONTMATTER: 'The YAML frontmatter is not properly closed with ---.',
-      err_INVALID_YAML: 'The YAML frontmatter contains a syntax error. Check the quotation marks, indentation, and colons.',
-      err_FRONTMATTER_NOT_MAPPING: 'The frontmatter must be a key-value mapping of fields such as name and description. It cannot be a list or a single value.',
+      err_UNCLOSED_FRONTMATTER: 'The YAML frontmatter is missing its closing ---.',
+      err_INVALID_YAML: 'Invalid YAML frontmatter. Check the quotes, indentation, and colons.',
+      err_FRONTMATTER_NOT_MAPPING: 'The frontmatter must be a field mapping (such as name and description), not a list or single value.',
       err_MISSING_FIELDS: 'The frontmatter is missing the required name or description field.',
-      err_INVALID_NAME: 'The skill name is invalid. Use only lowercase letters, digits, and single hyphens, for example my-skill.',
+      err_INVALID_NAME: 'Invalid name. Use only lowercase letters, digits, and single hyphens, for example my-skill.',
       err_INVALID_INVOCATION: 'disable-model-invocation and user-invocable accept only Boolean values (true/false, yes/no, on/off, 1/0).',
       err_LEGACY_INVOCATION_KEY: 'The frontmatter field {legacy} is no longer supported. Use {canonical} instead.',
-      err_TARGET_EXISTS: 'An entry with the same name already exists in the user skill folder, so it was not overwritten. Change the name in the source skill before installing again. If the entry appears in the list below as a User skill, you may delete it first.',
-      err_ALREADY_EXISTS: 'A skill with the same name already exists, so it was not overwritten. Change the name in the source skill or resolve the existing entry before installing again.',
-      err_ALREADY_EXISTS_MANAGED: 'A skill named "{name}" already exists in the user skill folder. Delete it from the list below before installing again.',
-      err_ALREADY_EXISTS_READONLY: 'A skill with the same name already exists in {source}, which is read-only here. Change the name in the source SKILL.md before installing again.',
-      err_INSTALL_FAILED: 'The installation failed and no skill was written. Check the available disk space and folder permissions, then try again.',
-      err_CATALOG_UNAVAILABLE: 'The DSH skill catalog cannot be read at this time. Confirm that the DSH skills service is enabled.',
+      err_TARGET_EXISTS: 'An entry with this name already exists, so it was not overwritten. Change the name in the source skill, or delete the existing User skill below if it is listed.',
+      err_ALREADY_EXISTS: 'A skill with this name already exists, so it was not overwritten. Change the source name or resolve the existing entry first.',
+      err_ALREADY_EXISTS_MANAGED: 'A user skill named "{name}" already exists. Delete it first, then install again.',
+      err_ALREADY_EXISTS_READONLY: 'A skill with this name already exists in {source}, which is read-only. Change the name in the source SKILL.md and try again.',
+      err_INSTALL_FAILED: 'Installation failed; no skill was written. Check disk space and folder permissions.',
+      err_CATALOG_UNAVAILABLE: 'Could not read the DSH skill list. Check that the skills service is enabled.',
       err_INVALID_REQUEST: 'The request format is invalid.',
       err_INTERNAL: 'An unexpected error occurred. Please try again later.',
-      err_IO_ERROR: 'A file operation failed. Check the available disk space and folder permissions, then try again.',
-      err_DELETE_FAILED: 'Deletion failed. Check whether the files are in use and whether the required permissions are granted.',
-      err_DETAIL_FAILED: 'Failed to read the skill content. The file may have been moved or modified.',
+      err_IO_ERROR: 'A file operation failed. Check disk space and folder permissions.',
+      err_DELETE_FAILED: 'Deletion failed. Check whether the files are in use and whether you have permission.',
       err_SKILL_NOT_FOUND: 'This skill no longer exists. Refresh the list.',
-      err_SKILL_NOT_MANAGED: 'Only skills stored in the user skill folder can be deleted.',
-      err_NETWORK_ERROR: 'Unable to connect to DSH. Confirm that the application is still running.',
+      err_SKILL_NOT_MANAGED: 'Only skills in the user skill folder can be deleted.',
+      err_NETWORK_ERROR: 'Could not reach DSH. Check that the app is still running.',
       err_HTTP_ERROR: 'The request failed. Please try again later.',
       err_UNKNOWN: 'The operation failed. Please try again later.',
-      err_INVALID_GITHUB_URL: 'The GitHub URL is invalid. Paste a repository URL such as https://github.com/owner/repo, or a /tree/<branch>/<folder> URL.',
-      err_UNSUPPORTED_REMOTE_URL: 'Only public GitHub repository URLs (github.com) are supported. To install content from other sites, download it to local storage first and enter the local path.',
-      err_REMOTE_NOT_FOUND: 'The GitHub repository was not found. Check the URL. Private repositories are not supported.',
-      err_REMOTE_REF_NOT_FOUND: 'The branch, tag, or folder specified in the URL was not found. Check that the URL is valid and that the repository is public.',
-      err_REMOTE_RATE_LIMITED: 'GitHub has temporarily limited the number of requests. Wait a few minutes and try again.',
-      err_REMOTE_UNAVAILABLE: 'Unable to connect to GitHub, or the request timed out. Check the network or proxy settings and try again.',
+      err_INVALID_GITHUB_URL: 'Invalid GitHub URL. Use a repository URL or a /tree/<branch>/<folder> URL.',
+      err_UNSUPPORTED_REMOTE_URL: 'Only public GitHub repository URLs (github.com) are supported. For other sources, download the skill first and enter the local path.',
+      err_REMOTE_NOT_FOUND: 'GitHub repository not found. Check the URL; private repositories are not supported.',
+      err_REMOTE_REF_NOT_FOUND: 'The branch, tag, or folder in the URL was not found. Check the URL and that the repository is public.',
+      err_REMOTE_RATE_LIMITED: 'GitHub is rate limiting requests. Wait a few minutes and try again.',
+      err_REMOTE_UNAVAILABLE: 'Could not reach GitHub. Check the network or proxy settings.',
       err_REMOTE_INVALID_RESPONSE: 'GitHub returned data that could not be recognized. Please try again later.',
-      err_REMOTE_NO_SKILL: 'No SKILL.md was found in this repository. Confirm that the URL points to a repository or folder that contains a skill.',
-      err_REMOTE_PATH_NOT_FOUND: 'The folder specified in the URL does not directly contain a SKILL.md file. Use a URL that points to the folder containing the skill.',
-      err_REMOTE_AMBIGUOUS_SKILL: 'This repository contains multiple skills: {candidates}. Use a URL that points to one of the folders, for example the repository URL followed by /tree/<branch>/skills/<name>.',
-      err_REMOTE_FILE_FAILED: 'Failed to download "{path}" from GitHub. Please try again later.',
-      err_REMOTE_TOO_LARGE: 'The remote skill or repository exceeds the size limits: at most 1000 files and 50 MiB in total, with SKILL.md at most 1 MiB. You may also paste a more specific /tree/<branch>/<folder> URL.',
-      err_REMOTE_UNSAFE_PATH: 'The remote repository contains an unsafe file path. The installation was refused.',
-      err_REMOTE_UNSUPPORTED_ENTRY: 'The remote skill contains a Git submodule, which is not supported for installation.',
+      err_REMOTE_NO_SKILL: 'No SKILL.md was found in this repository. Check that the URL points to a repository or folder with a skill.',
+      err_REMOTE_PATH_NOT_FOUND: 'The folder in the URL does not contain SKILL.md. Point the URL to the skill folder.',
+      err_REMOTE_AMBIGUOUS_SKILL: 'This repository contains multiple skills: {candidates}. Use a /tree/<branch>/<folder> URL for one of them.',
+      err_REMOTE_FILE_FAILED: 'Could not download "{path}" from GitHub. Try again later.',
+      err_REMOTE_TOO_LARGE: 'The remote skill is too large: at most 1000 files and 50 MiB in total, with SKILL.md at most 1 MiB.',
+      err_REMOTE_UNSAFE_PATH: 'The remote repository contains an unsafe file path; installation was refused.',
+      err_REMOTE_UNSUPPORTED_ENTRY: 'The remote skill contains a Git submodule, which is not supported.',
     }
 
     const CSS = `
@@ -292,12 +244,6 @@ window.__ModuleLoader__.load({
   font-size: 18px;
   font-weight: 500;
   line-height: 28px;
-}
-.dsh-sm-subtitle {
-  margin: 0;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 13px;
-  line-height: 1.65;
 }
 .dsh-sm-flash {
   display: flex;
@@ -497,7 +443,6 @@ window.__ModuleLoader__.load({
     background: var(--dsh-sm-danger-solid-hover);
   }
 }
-.dsh-sm-storage,
 .dsh-sm-feedback {
   display: flex;
   align-items: flex-start;
@@ -508,18 +453,6 @@ window.__ModuleLoader__.load({
   font-size: 12px;
   line-height: 1.65;
   overflow-wrap: anywhere;
-}
-.dsh-sm-storage svg {
-  flex: none;
-  margin-top: 2px;
-}
-.dsh-sm-storage code {
-  min-width: 0;
-  color: var(--dsw-alias-label-secondary);
-  font-family: var(--dsh-sm-mono);
-  font-size: 11.5px;
-  overflow-wrap: anywhere;
-  user-select: text;
 }
 .dsh-sm-feedback {
   color: var(--dsw-alias-label-primary);
@@ -699,7 +632,7 @@ window.__ModuleLoader__.load({
 }
 .dsh-sm-row-main {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
   min-width: 0;
   padding: 14px 16px;
@@ -711,7 +644,6 @@ window.__ModuleLoader__.load({
   flex: none;
   width: 32px;
   height: 32px;
-  margin-top: 1px;
   border-radius: 9px;
   background: var(--dsw-alias-bg-layer-2);
   color: var(--dsw-alias-label-secondary);
@@ -723,7 +655,6 @@ window.__ModuleLoader__.load({
 .dsh-sm-row-copy {
   display: flex;
   flex-direction: column;
-  gap: 4px;
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -760,24 +691,11 @@ window.__ModuleLoader__.load({
   background: color-mix(in srgb, var(--dsh-sm-accent) 11%, transparent);
   color: var(--dsw-alias-label-primary);
 }
-.dsh-sm-badge[data-kind='disabled'] {
-  background: color-mix(in srgb, var(--dsh-sm-warn) 12%, transparent);
-  color: var(--dsw-alias-label-primary);
-}
-.dsh-sm-description {
-  margin: 0;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 13px;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
 .dsh-sm-row-actions {
   display: flex;
   align-items: center;
   flex: none;
   gap: 2px;
-  margin-top: 1px;
 }
 .dsh-sm-row-message {
   display: flex;
@@ -798,24 +716,6 @@ window.__ModuleLoader__.load({
   border-radius: 50%;
   background: var(--dsh-sm-danger);
 }
-.dsh-sm-detail,
-.dsh-sm-confirm {
-  min-width: 0;
-  margin: 0 16px 14px 60px;
-  padding: 13px 14px;
-  border-radius: 10px;
-  background: var(--dsw-alias-bg-layer-2);
-}
-.dsh-sm-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  border: 0.5px solid var(--dsh-sm-divider);
-}
-.dsh-sm-detail:focus-visible {
-  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsh-sm-focus);
-  outline-offset: 1px;
-}
 .dsh-sm-library-title .dsh-sm-section-title:focus-visible {
   border-radius: 4px;
   outline: var(--dsw-focus-ring-width, 2px) solid var(--dsh-sm-focus);
@@ -827,7 +727,11 @@ window.__ModuleLoader__.load({
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px 16px;
+  min-width: 0;
+  margin: 0 16px 14px 60px;
+  padding: 13px 14px;
   border: 0.5px solid color-mix(in srgb, var(--dsh-sm-danger) 28%, transparent);
+  border-radius: 10px;
   background: color-mix(in srgb, var(--dsh-sm-danger) 7%, var(--dsh-sm-card-fill));
 }
 .dsh-sm-confirm-copy {
@@ -855,116 +759,6 @@ window.__ModuleLoader__.load({
   flex-wrap: wrap;
   gap: 8px;
   margin-left: auto;
-}
-.dsh-sm-detail-state {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 13px;
-  line-height: 1.65;
-}
-.dsh-sm-detail-error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  color: var(--dsw-alias-label-primary);
-  font-size: 13px;
-  line-height: 1.65;
-}
-.dsh-sm-detail-error span {
-  flex: 1 1 220px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.dsh-sm-detail-block {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-.dsh-sm-detail-label {
-  margin: 0;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 18px;
-}
-.dsh-sm-detail-text {
-  margin: 0;
-  color: var(--dsw-alias-label-primary);
-  font-size: 13px;
-  line-height: 1.65;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-.dsh-sm-facts {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 10px 20px;
-  margin: 0;
-  padding: 11px 0 0;
-  border-top: 0.5px solid var(--dsh-sm-divider);
-}
-.dsh-sm-fact {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.dsh-sm-fact[data-wide='true'] {
-  grid-column: 1 / -1;
-}
-.dsh-sm-fact dt {
-  margin: 0;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 12px;
-  line-height: 18px;
-}
-.dsh-sm-fact dd {
-  margin: 0;
-  color: var(--dsw-alias-label-primary);
-  font-size: 13px;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-.dsh-sm-fact dd code {
-  font-family: var(--dsh-sm-mono);
-  font-size: 12px;
-  overflow-wrap: anywhere;
-  user-select: text;
-}
-.dsh-sm-instructions {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  padding-top: 11px;
-  border-top: 0.5px solid var(--dsh-sm-divider);
-}
-.dsh-sm-pre {
-  max-height: 340px;
-  margin: 0;
-  padding: 11px 13px;
-  overflow: auto;
-  border: 0.5px solid var(--dsh-sm-divider);
-  border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-1);
-  color: var(--dsw-alias-label-primary);
-  font-family: var(--dsh-sm-mono);
-  font-size: 12.5px;
-  line-height: 1.65;
-  tab-size: 2;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  outline: none;
-}
-.dsh-sm-pre:focus-visible {
-  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsh-sm-focus);
-  outline-offset: 1px;
 }
 .dsh-sm-empty {
   display: flex;
@@ -1119,13 +913,9 @@ window.__ModuleLoader__.load({
     margin-right: 14px;
     margin-left: 14px;
   }
-  .dsh-sm-detail,
   .dsh-sm-confirm {
     margin-right: 14px;
     margin-left: 14px;
-  }
-  .dsh-sm-facts {
-    grid-template-columns: minmax(0, 1fr);
   }
   .dsh-sm-confirm-actions {
     width: 100%;
@@ -1223,15 +1013,6 @@ window.__ModuleLoader__.load({
       }
     }
 
-    function invocationLabel(t, invocation) {
-      const model = invocation?.modelInvocable !== false
-      const user = invocation?.userInvocable !== false
-      if (model && user) return t('invBoth')
-      if (model) return t('invModelOnly')
-      if (user) return t('invUserOnly')
-      return t('invNone')
-    }
-
     function omitKey(object, key) {
       if (!(key in object)) return object
       const next = { ...object }
@@ -1262,14 +1043,6 @@ window.__ModuleLoader__.load({
         h('path', {
           d: 'M19.2 8.2V4.6m0 0h-3.6m3.6 0-2.5 2.6a7.2 7.2 0 1 0 1.7 7.3',
           stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round',
-        }))
-    }
-
-    function FolderIcon({ size = 13 }) {
-      return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true },
-        h('path', {
-          d: 'M3.75 7.8A1.8 1.8 0 0 1 5.55 6h4l2 2.2h6.9a1.8 1.8 0 0 1 1.8 1.8v6.9a1.8 1.8 0 0 1-1.8 1.8H5.55a1.8 1.8 0 0 1-1.8-1.8V7.8Z',
-          stroke: 'currentColor', strokeWidth: 1.6, strokeLinejoin: 'round',
         }))
     }
 
@@ -1321,14 +1094,11 @@ window.__ModuleLoader__.load({
     function SkillManagerPage({ t }) {
       const baseId = useId()
       const inputId = `${baseId}-source`
-      const hintId = `${baseId}-hint`
       const searchId = `${baseId}-search`
       const mounted = useRef(true)
       const catalogLoaded = useRef(false)
       const catalogSeq = useRef(0)
-      const detailSeq = useRef(new Map())
       const deleteRefs = useRef(new Map())
-      const detailRefs = useRef(new Map())
       const cancelButtonRef = useRef(null)
       const confirmActionRef = useRef(null)
       const searchInputRef = useRef(null)
@@ -1336,8 +1106,6 @@ window.__ModuleLoader__.load({
       const catalogStateRef = useRef(null)
       const libraryHeadingRef = useRef(null)
       const focusLibraryAfterLoad = useRef(false)
-      const pendingDetailFocus = useRef(null)
-      const expandedRef = useRef(null)
       // Confirmed filesystem changes are shown at once. If DSH's catalog has
       // not caught up by the time the response arrives, these pending entries
       // keep the list truthful while it is re-read automatically.
@@ -1351,17 +1119,9 @@ window.__ModuleLoader__.load({
       const [installing, setInstalling] = useState(false)
       const [installFeedback, setInstallFeedback] = useState(null)
       const [query, setQuery] = useState('')
-      const [expanded, setExpandedState] = useState(null)
-      const [details, setDetails] = useState({})
       const [confirming, setConfirming] = useState(null)
       const [deleting, setDeleting] = useState(null)
       const [rowErrors, setRowErrors] = useState({})
-
-      function setExpanded(next) {
-        const value = typeof next === 'function' ? next(expandedRef.current) : next
-        expandedRef.current = value
-        setExpandedState(value)
-      }
 
       async function loadCatalog(mode) {
         const seq = ++catalogSeq.current
@@ -1378,9 +1138,12 @@ window.__ModuleLoader__.load({
             if (skills.some(skill => skill.name === name && skill.managed === true)) sync.installs.delete(name)
           }
           for (const name of [...sync.deletes]) {
-            if (!skills.some(skill => skill.name === name)) sync.deletes.delete(name)
+            if (!skills.some(skill => skill.name === name && skill.managed === true)) sync.deletes.delete(name)
           }
-          const shownSkills = skills.filter(skill => !sync.deletes.has(skill.name) && !sync.installs.has(skill.name))
+          const shownSkills = skills.filter(skill => (
+            !sync.installs.has(skill.name)
+            && !(skill.managed === true && sync.deletes.has(skill.name))
+          ))
           for (const installed of sync.installs.values()) shownSkills.push(installed)
           if (sync.installs.size === 0 && sync.deletes.size === 0 && sync.timer !== null) {
             clearTimeout(sync.timer)
@@ -1394,12 +1157,6 @@ window.__ModuleLoader__.load({
             root: typeof data.root === 'string' ? data.root : '',
             complete: data.complete !== false,
           })
-          const currentExpanded = expandedRef.current
-          const keepExpanded = currentExpanded !== null && shownSkills.some(skill => skill.name === currentExpanded)
-          setExpanded(keepExpanded ? currentExpanded : null)
-          // Re-read the open skill as well: an external edit may have changed its
-          // instructions or metadata while the catalog still kept the same name.
-          if (keepExpanded) void loadDetail(currentExpanded)
           setConfirming(current => (
             current !== null && shownSkills.some(skill => skill.name === current && skill.managed) ? current : null
           ))
@@ -1444,7 +1201,6 @@ window.__ModuleLoader__.load({
           mounted.current = false
           catalogSeq.current += 1
           stopCatalogAutoSync()
-          for (const [name, seq] of detailSeq.current) detailSeq.current.set(name, seq + 1)
         }
       }, [])
 
@@ -1454,16 +1210,6 @@ window.__ModuleLoader__.load({
           cancelButtonRef.current.focus()
         }
       }, [confirming])
-
-      useEffect(() => {
-        const name = pendingDetailFocus.current
-        if (name === null) return
-        const state = details[name]
-        if (state === undefined || state.status === 'loading') return
-        pendingDetailFocus.current = null
-        const region = detailRefs.current.get(name)
-        if (mounted.current && region) region.focus()
-      }, [details])
 
       function refreshCatalog(options = {}) {
         if (options.focusList === true) focusLibraryAfterLoad.current = true
@@ -1528,11 +1274,7 @@ window.__ModuleLoader__.load({
               ? { ...current, skills: [...current.skills.filter(skill => skill.name !== name), result.skill] }
               : current
           ))
-          const invocation = result.skill?.invocation
-          const unavailable = invocation !== null
-            && typeof invocation === 'object'
-            && invocation.modelInvocable === false
-            && invocation.userInvocable === false
+          const unavailable = result.disabled === true
           feedback = {
             tone: 'success',
             message: t(unavailable ? 'installSuccessDisabled' : 'installSuccess', { name }),
@@ -1557,35 +1299,9 @@ window.__ModuleLoader__.load({
         }
       }
 
-      async function loadDetail(name) {
-        const seq = (detailSeq.current.get(name) ?? 0) + 1
-        detailSeq.current.set(name, seq)
-        setDetails(current => ({ ...current, [name]: { status: 'loading' } }))
-        try {
-          const data = await requestJson('detail', { method: 'POST', body: { name } })
-          if (!mounted.current || detailSeq.current.get(name) !== seq) return
-          setDetails(current => ({ ...current, [name]: { status: 'ready', skill: data.skill } }))
-        } catch (error) {
-          if (!mounted.current || detailSeq.current.get(name) !== seq) return
-          setDetails(current => ({ ...current, [name]: { status: 'error', error } }))
-        }
-      }
-
-      function toggleDetail(name) {
-        setRowErrors(current => omitKey(current, name))
-        if (expandedRef.current === name) {
-          setExpanded(null)
-          return
-        }
-        setConfirming(null)
-        setExpanded(name)
-        void loadDetail(name)
-      }
-
       function askDelete(name) {
         if (deleting !== null) return
         setRowErrors(current => omitKey(current, name))
-        setExpanded(current => (current === name ? null : current))
         setConfirming(name)
       }
 
@@ -1613,7 +1329,6 @@ window.__ModuleLoader__.load({
               ? { ...current, skills: current.skills.filter(skill => skill.name !== name) }
               : current
           ))
-          setDetails(current => omitKey(current, name))
           setConfirming(null)
           setFlash(null)
           setListNotice({
@@ -1630,7 +1345,7 @@ window.__ModuleLoader__.load({
           if (!mounted.current) return
           if (refreshed === null
             || !Array.isArray(refreshed.skills)
-            || refreshed.skills.some(skill => skill.name === name)) {
+            || refreshed.skills.some(skill => skill.name === name && skill.managed === true)) {
             ensureCatalogAutoSync()
           }
         } catch (error) {
@@ -1663,20 +1378,16 @@ window.__ModuleLoader__.load({
       const visibleSkills = normalizedQuery.length === 0
         ? sortedSkills
         : sortedSkills.filter((skill) => {
-          const haystack = `${skill.name}\n${skill.description}\n${skill.whenToUse ?? ''}`.toLowerCase()
+          const haystack = skill.name.toLowerCase()
           return haystack.includes(normalizedQuery)
         })
-      const rootText = catalog.status === 'ready' && catalog.root.length > 0 ? catalog.root : ''
-
       const header = h('header', { className: 'dsh-sm-header' },
         h('h2', { className: 'dsh-sm-title' }, t('title')),
-        h('p', { className: 'dsh-sm-subtitle' }, t('subtitle')),
       )
 
       const installErrorId = installFeedback?.tone === 'error' ? `${baseId}-install-error` : undefined
       const installCard = h('section', { className: 'dsh-sm-card dsh-sm-install', 'aria-labelledby': `${baseId}-install-title` },
         h('h3', { id: `${baseId}-install-title`, className: 'dsh-sm-section-title' }, t('installTitle')),
-        h('p', { className: 'dsh-sm-hint' }, t('installHint')),
         h('form', { className: 'dsh-sm-install-form', noValidate: true, onSubmit: installSkill, 'aria-busy': installing },
           h('label', { htmlFor: inputId, className: 'dsh-sm-install-label' }, t('installLabel')),
           h('div', { className: 'dsh-sm-install-row' },
@@ -1689,7 +1400,7 @@ window.__ModuleLoader__.load({
               spellCheck: false,
               autoComplete: 'off',
               'aria-invalid': installErrorId === undefined ? undefined : true,
-              'aria-describedby': installErrorId === undefined ? hintId : `${hintId} ${installErrorId}`,
+              'aria-describedby': installErrorId,
               disabled: installing,
               onChange: (event) => {
                 setInstallPath(event.target.value)
@@ -1704,7 +1415,6 @@ window.__ModuleLoader__.load({
             installing ? t('installing') : t('installButton')),
           ),
         ),
-        h('p', { id: hintId, className: 'dsh-sm-hint' }, t('installSupport')),
         installFeedback === null ? null : h('p', {
           id: installErrorId,
           className: 'dsh-sm-feedback',
@@ -1712,11 +1422,6 @@ window.__ModuleLoader__.load({
           role: installFeedback.tone === 'error' ? 'alert' : 'status',
           'aria-live': installFeedback.tone === 'error' ? 'assertive' : 'polite',
         }, installFeedback.error !== undefined ? errorText(t, installFeedback.error) : installFeedback.message),
-        h('p', { className: 'dsh-sm-storage' },
-          h(FolderIcon),
-          h('span', null, t('installStoragePre'), ' ',
-            h('code', null, rootText.length > 0 ? rootText : t('installStorageUnknown'))),
-        ),
       )
 
       const noticeElement = listNotice === null ? null : h('li', {
@@ -1791,16 +1496,12 @@ window.__ModuleLoader__.load({
         ]
       } else {
         const rowElements = visibleSkills.map((skill) => {
-          const isOpen = expanded === skill.name
           const isConfirming = confirming === skill.name
           const isDeleting = deleting === skill.name
-          const detail = details[skill.name]
           const rowError = rowErrors[skill.name]
           const nameId = `${baseId}-name-${skill.name}`
-          const detailId = `${baseId}-detail-${skill.name}`
           const source = sourceLabel(t, skill.source)
           const badgeText = skill.managed ? t('badgeManaged') : `${t('badgeReadonly')} · ${source}`
-          const disabled = skill.invocation?.modelInvocable === false && skill.invocation?.userInvocable === false
           const confirmText = t(skill.format === 'flat' ? 'deleteConfirmFlat' : 'deleteConfirmDir', { name: skill.name })
           return h('li', { key: skill.name, className: 'dsh-sm-row' },
             h('div', { className: 'dsh-sm-row-main' },
@@ -1810,22 +1511,10 @@ window.__ModuleLoader__.load({
                 h('div', { className: 'dsh-sm-row-heading' },
                   h('h4', { id: nameId, className: 'dsh-sm-name' }, skill.name),
                   h('span', { className: 'dsh-sm-badge', 'data-kind': skill.managed ? 'managed' : 'readonly' }, badgeText),
-                  disabled ? h('span', { className: 'dsh-sm-badge', 'data-kind': 'disabled' }, t('badgeDisabled')) : null,
                 ),
-                h('p', { className: 'dsh-sm-description' }, skill.description),
               ),
-              h('div', { className: 'dsh-sm-row-actions' },
+              skill.managed ? h('div', { className: 'dsh-sm-row-actions' },
                 h('button', {
-                  type: 'button',
-                  className: 'dsh-sm-button dsh-sm-secondary dsh-sm-compact',
-                  'aria-label': isOpen
-                    ? t('hideSkill', { name: skill.name })
-                    : t('viewSkill', { name: skill.name }),
-                  'aria-expanded': isOpen,
-                  'aria-controls': isOpen ? detailId : undefined,
-                  onClick: () => toggleDetail(skill.name),
-                }, isOpen ? t('hide') : t('view')),
-                skill.managed ? h('button', {
                   type: 'button',
                   className: 'dsh-sm-button dsh-sm-danger-ghost dsh-sm-compact',
                   'aria-label': t('deleteSkill', { name: skill.name }),
@@ -1837,8 +1526,8 @@ window.__ModuleLoader__.load({
                   'aria-expanded': isConfirming,
                   'aria-controls': isConfirming ? `${baseId}-confirm-${skill.name}` : undefined,
                   onClick: () => askDelete(skill.name),
-                }, t('delete')) : null,
-              ),
+                }, t('delete')),
+              ) : null,
             ),
             rowError === undefined ? null : h('p', { className: 'dsh-sm-row-message', role: 'alert' },
               errorText(t, rowError)),
@@ -1878,62 +1567,6 @@ window.__ModuleLoader__.load({
               }, isDeleting ? h('span', { className: 'dsh-sm-spinner', 'aria-hidden': true }) : null,
               isDeleting ? t('deleting') : t('confirmDelete')),
             )) : null,
-            isOpen ? h('section', {
-              id: detailId,
-              ref: (element) => {
-                if (element) detailRefs.current.set(skill.name, element)
-                else detailRefs.current.delete(skill.name)
-              },
-              className: 'dsh-sm-detail',
-              'aria-labelledby': nameId,
-              tabIndex: -1,
-            },
-            detail === undefined || detail.status === 'loading'
-              ? h('p', { className: 'dsh-sm-detail-state', role: 'status' },
-                h('span', { className: 'dsh-sm-spinner', 'aria-hidden': true }),
-                t('detailLoading'))
-              : detail.status === 'error'
-                ? h('div', { className: 'dsh-sm-detail-error', role: 'alert' },
-                  h('span', null, errorText(t, detail.error)),
-                  h('button', {
-                    type: 'button',
-                    className: 'dsh-sm-button dsh-sm-secondary dsh-sm-compact',
-                    onClick: () => {
-                      if (detail.error?.code === 'SKILL_NOT_FOUND') {
-                        refreshCatalog({ focusList: true })
-                      } else {
-                        pendingDetailFocus.current = skill.name
-                        void loadDetail(skill.name)
-                      }
-                    },
-                  }, t(detail.error?.code === 'SKILL_NOT_FOUND' ? 'refresh' : 'retry')))
-                : (() => {
-                  const loaded = detail.skill
-                  const hasWhen = typeof loaded.whenToUse === 'string' && loaded.whenToUse.length > 0
-                  const hasContent = typeof loaded.content === 'string' && loaded.content.length > 0
-                  return [
-                    hasWhen ? h('div', { key: 'when', className: 'dsh-sm-detail-block' },
-                      h('div', { className: 'dsh-sm-detail-label' }, t('detailWhen')),
-                      h('p', { className: 'dsh-sm-detail-text' }, loaded.whenToUse)) : null,
-                    h('dl', { key: 'facts', className: 'dsh-sm-facts' },
-                      h('div', { className: 'dsh-sm-fact' },
-                        h('dt', null, t('detailInvocation')),
-                        h('dd', null, invocationLabel(t, loaded.invocation))),
-                      h('div', { className: 'dsh-sm-fact' },
-                        h('dt', null, t('detailSource')),
-                        h('dd', null, source)),
-                      typeof loaded.path === 'string' && loaded.path.length > 0 ? h('div', { key: 'path', className: 'dsh-sm-fact', 'data-wide': true },
-                        h('dt', null, t('detailPath')),
-                        h('dd', null, h('code', null, loaded.path))) : null,
-                    ),
-                    h('div', { key: 'instructions', className: 'dsh-sm-instructions' },
-                      h('div', { className: 'dsh-sm-detail-label' }, t('detailInstructions')),
-                      hasContent
-                        ? h('pre', { className: 'dsh-sm-pre', tabIndex: 0 }, loaded.content)
-                        : h('p', { className: 'dsh-sm-detail-state' }, t('detailEmpty')),
-                    ),
-                  ]
-                })()) : null,
           )
         })
         if (noticeElement !== null) {
@@ -2007,9 +1640,6 @@ window.__ModuleLoader__.load({
         header,
         installCard,
         library,
-        h('p', { className: 'dsh-sm-footnote' }, rootText.length > 0
-          ? t('storageNote', { root: rootText })
-          : t('storageUnknown')),
       )
     }
 

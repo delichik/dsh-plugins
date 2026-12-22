@@ -2,7 +2,7 @@
   "name": "@local/dsh-global-prompt",
   "version": "1.0.0",
   "private": true,
-  "description": "Provides a user-editable global system prompt shared by all DeepSeek Harness sessions, agents, and subagents.",
+  "description": "Sets a shared system prompt for all DeepSeek Harness sessions, agents, and subagents.",
   "license": "MIT",
   "type": "module",
   "exports": {

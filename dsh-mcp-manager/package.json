@@ -2,7 +2,7 @@
   "name": "@local/dsh-mcp-manager",
   "version": "1.0.0",
   "private": true,
-  "description": "Adds a Settings page for adding, testing, enabling, disabling, and removing MCP servers used by DeepSeek Harness sessions.",
+  "description": "Manages MCP servers from a Settings page and provides their tools to DeepSeek Harness sessions.",
   "license": "MIT",
   "type": "module",
   "exports": {

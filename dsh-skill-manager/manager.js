@@ -1,9 +1,10 @@
 /**
  * User-level skill storage for the Skill manager bundle.
  *
- * DSH's own skill registry and filesystem provider remain the source of truth
- * for discovery and loading. This module only adds validated, local installs
- * into `<dshHome>/skills` and guarded removals from that same directory.
+ * DSH's own skill registry remains the source for published read-only skill
+ * summaries. The manager treats the actual files in `<dshHome>/skills` as the
+ * authority for ownership and deletion, adds validated local installs there,
+ * and never needs to load a skill body.
  */
 import { constants as fsConstants } from 'node:fs'
 import {
@@ -126,8 +127,6 @@ export class SkillManager {
   #skills
   #root
   #homedir
-  #catalogTimeoutMs
-  #catalogPollIntervalMs
   #remoteOptions
   #onCatalogChanged
   #queue = Promise.resolve()
@@ -139,8 +138,6 @@ export class SkillManager {
     this.#skills = options.skills
     this.#root = path.resolve(options.root)
     this.#homedir = options.homedir ?? os.homedir()
-    this.#catalogTimeoutMs = options.catalogTimeoutMs ?? 5000
-    this.#catalogPollIntervalMs = options.catalogPollIntervalMs ?? 100
     this.#remoteOptions = options.remote ?? {}
     this.#onCatalogChanged = typeof options.onCatalogChanged === 'function' ? options.onCatalogChanged : undefined
   }
@@ -150,7 +147,14 @@ export class SkillManager {
     return this.#root
   }
 
-  /** List the winning global catalog and mark entries stored in the user root. */
+  /**
+   * List the published catalog plus any valid skills in the user root.
+   *
+   * The Web surface keeps its filesystem provider in an Agent preset scope, so
+   * a plain global snapshot can omit user-installed skills or surface another
+   * provider's same-named copy. The filesystem is therefore the ownership
+   * authority for every entry in the user root.
+   */
   async list() {
     const snapshot = await this.#readSnapshot()
     let rootExists = false
@@ -159,29 +163,28 @@ export class SkillManager {
     } catch (error) {
       if (!isAbsent(error)) throw mapIoError(error)
     }
+    const localSkills = await this.#readLocalSkills()
+    const skills = new Map()
+    for (const summary of snapshot.skills) {
+      const local = localSkills.get(summary.name)
+      if (local !== undefined) {
+        skills.set(summary.name, this.#view(summary, local))
+        continue
+      }
+      // A registry entry claiming a path in the user root that is not in the
+      // current directory scan is stale (or uses a layout this manager does
+      // not own). Do not render it as a read-only skill with no way to manage it.
+      if (classifyManagedPath(summary.path, this.#root).managed) continue
+      skills.set(summary.name, this.#view(summary))
+    }
+    for (const [name, local] of localSkills) {
+      if (!skills.has(name)) skills.set(name, this.#view({ name, source: 'user-dsh' }, local))
+    }
     return {
       root: this.#root,
       rootExists,
       complete: snapshot.complete,
-      skills: snapshot.skills.map(summary => this.#view(summary)),
-    }
-  }
-
-  /** Load one skill's current instructions and metadata from the registry. */
-  async detail(name) {
-    assertSkillName(name)
-    let skill
-    try {
-      skill = await this.#skills.get(name)
-    } catch (error) {
-      throw new SkillManagerError('DETAIL_FAILED', `The skill could not be loaded: ${errorMessage(error)}`, 502)
-    }
-    if (skill === undefined || skill === null) {
-      throw new SkillManagerError('SKILL_NOT_FOUND', `No skill is available with the name "${name}".`, 404)
-    }
-    return {
-      ...this.#view(skill),
-      content: typeof skill.content === 'string' ? skill.content : '',
+      skills: [...skills.values()].sort((left, right) => left.name.localeCompare(right.name)),
     }
   }
 
@@ -204,25 +207,36 @@ export class SkillManager {
     return this.#exclusive(async () => {
       const source = await inspectSource(sourcePath)
       const { name } = source.parsed
+      const localSkills = await this.#readLocalSkills()
       const snapshot = await this.#readSnapshot()
       const target = source.kind === 'directory'
         ? path.join(this.#root, name)
         : path.join(this.#root, `${name}.md`)
-      const winner = snapshot.skills.find(skill => skill.name === name)
+      const localExisting = localSkills.get(name)
+      const winner = snapshot.skills.find(skill => (
+        skill.name === name && !classifyManagedPath(skill.path, this.#root).managed
+      ))
       if (await pathExists(target)) {
         throw new SkillManagerError('TARGET_EXISTS', `A skill entry already exists at ${target}. Rename the source skill or handle the existing entry before installing again.`, 409, {
           registered: winner !== undefined,
-          managed: winner !== undefined && classifyManagedPath(winner.path, this.#root).managed,
+          managed: localExisting !== undefined,
           ...(winner !== undefined && typeof winner.source === 'string' ? { source: winner.source } : {}),
         })
       }
+      if (localExisting !== undefined) {
+        throw new SkillManagerError('ALREADY_EXISTS', `A skill named "${name}" is already stored in the user skill directory. Delete that user skill before installing it again.`, 409, {
+          name,
+          source: 'user-dsh',
+          managed: true,
+        })
+      }
       if (winner !== undefined) {
-        const managed = classifyManagedPath(winner.path, this.#root).managed
-        const source = typeof winner.source === 'string' && winner.source.length > 0 ? winner.source : 'unknown'
-        throw new SkillManagerError('ALREADY_EXISTS', `A skill named "${name}" is already available (${source}). Rename the source skill or remove the existing user skill before installing again.`, 409, {
+        const reported = typeof winner.source === 'string' && winner.source.length > 0 ? winner.source : 'unknown'
+        const source = reported === 'user-dsh' ? 'other' : reported
+        throw new SkillManagerError('ALREADY_EXISTS', `A skill named "${name}" is already available (${source}). Rename the source skill or remove the existing skill before installing again.`, 409, {
           name,
           source,
-          managed,
+          managed: false,
         })
       }
 
@@ -253,23 +267,19 @@ export class SkillManager {
       }
 
       // Files are committed. Tell the registry that its cached catalog is
-      // stale instead of waiting for the host watcher to notice the rename.
+      // stale; the manager's own listing reads the filesystem directly and
+      // does not depend on the preset-scoped provider being visible globally.
       this.#notifyCatalogChanged()
       const expectedPath = source.kind === 'directory' ? path.join(target, 'SKILL.md') : target
-      const observed = await this.#waitForCatalog((candidate) => {
-        const found = candidate.skills.find(skill => skill.name === name && samePath(skill.path, expectedPath))
-        return { done: found !== undefined, value: found }
-      })
-      const installed = observed.value ?? {
-        name,
-        description: source.parsed.description,
-        ...(source.parsed.whenToUse === undefined ? {} : { whenToUse: source.parsed.whenToUse }),
-        invocation: source.parsed.invocation,
-        source: 'user-dsh',
-        provider: 'filesystem',
-        path: expectedPath,
+      const stored = (await this.#readLocalSkills()).get(name)
+      if (stored === undefined || !samePath(stored.path, expectedPath)) {
+        throw new SkillManagerError('INSTALL_FAILED', 'The skill files were written, but the new user skill could not be listed. Refresh the page and check the user skill directory.', 500)
       }
-      return { skill: this.#view(installed), synced: observed.done }
+      return {
+        skill: this.#view({ name, source: 'user-dsh' }, stored),
+        synced: true,
+        disabled: stored.invocation.modelInvocable === false && stored.invocation.userInvocable === false,
+      }
     })
   }
 
@@ -278,21 +288,19 @@ export class SkillManager {
     const name = typeof input === 'string' ? input.trim() : input
     return this.#exclusive(async () => {
       assertSkillName(name)
-      let skill
-      try {
-        skill = await this.#skills.get(name)
-      } catch (error) {
-        throw new SkillManagerError('DETAIL_FAILED', `The skill could not be loaded: ${errorMessage(error)}`, 502)
-      }
-      if (skill === undefined || skill === null) {
-        throw new SkillManagerError('SKILL_NOT_FOUND', `No skill is available with the name "${name}".`, 404)
-      }
-      const layout = classifyManagedPath(skill.path, this.#root)
-      if (!layout.managed) {
+      const local = (await this.#readLocalSkills()).get(name)
+      if (local === undefined) {
+        const snapshot = await this.#readSnapshot()
+        const shadow = snapshot.skills.find(skill => skill.name === name)
+        if (shadow === undefined) {
+          throw new SkillManagerError('SKILL_NOT_FOUND', `No user skill is stored with the name "${name}".`, 404)
+        }
+        if (classifyManagedPath(shadow.path, this.#root).managed) {
+          throw new SkillManagerError('SKILL_NOT_FOUND', `The files for "${name}" no longer exist. Refresh the list.`, 404)
+        }
         throw new SkillManagerError('SKILL_NOT_MANAGED', 'Only skills stored in the user skill directory can be removed here.', 403)
       }
-      const skillFile = path.resolve(skill.path)
-      const target = layout.format === 'directory' ? path.dirname(skillFile) : skillFile
+      const target = path.resolve(local.target)
       const relTarget = path.relative(this.#root, target)
       if (relTarget.length === 0 || relTarget === '..' || relTarget.startsWith(`..${path.sep}`) || relTarget.includes(path.sep) || path.isAbsolute(relTarget)) {
         throw new SkillManagerError('SKILL_NOT_MANAGED', 'The skill entry is outside the user skill directory.', 403)
@@ -315,11 +323,73 @@ export class SkillManager {
       }
 
       this.#notifyCatalogChanged()
-      const observed = await this.#waitForCatalog(candidate => ({
-        done: !candidate.skills.some(item => item.name === name && samePath(item.path, skill.path)),
-      }))
-      return { name, removed: true, synced: observed.done }
+      return { name, removed: true, synced: true }
     })
+  }
+
+  /**
+   * Read the direct, valid skill entries owned by this manager.
+   *
+   * Only `<root>/<entry>/SKILL.md` and `<root>/<entry>.md` are inspected, the
+   * same layouts accepted by `classifyManagedPath`. Symbolic links are read
+   * through to identify their skill name, while `target` remains the link
+   * itself so removal never follows it.
+   */
+  async #readLocalSkills() {
+    let entries
+    try {
+      entries = await readdir(this.#root, { withFileTypes: true })
+    } catch (error) {
+      if (isAbsent(error)) return new Map()
+      throw mapIoError(error)
+    }
+    const skills = new Map()
+    const sorted = [...entries].sort((left, right) => left.name.localeCompare(right.name))
+    for (const entry of sorted) {
+      if (entry.name === '.system') continue
+      const target = path.join(this.#root, entry.name)
+      let info = entry
+      if (entry.isSymbolicLink()) {
+        try {
+          info = await stat(target)
+        } catch (error) {
+          if (isAbsent(error)) continue
+          continue
+        }
+      }
+      let skillPath
+      let format
+      if (info.isDirectory()) {
+        format = 'directory'
+        skillPath = path.join(target, 'SKILL.md')
+      } else if (info.isFile() && entry.name.endsWith('.md')) {
+        format = 'flat'
+        skillPath = target
+      } else {
+        continue
+      }
+      let raw
+      try {
+        raw = await readFile(skillPath, 'utf8')
+      } catch {
+        continue
+      }
+      let parsed
+      try {
+        parsed = parseSkillMarkdown(raw)
+      } catch {
+        continue
+      }
+      if (skills.has(parsed.name)) continue
+      skills.set(parsed.name, {
+        name: parsed.name,
+        path: skillPath,
+        target,
+        format,
+        invocation: parsed.invocation,
+      })
+    }
+    return skills
   }
 
   async #readSnapshot() {
@@ -335,39 +405,18 @@ export class SkillManager {
     return { skills: snapshot.skills.filter(isSummaryLike), complete: snapshot.complete !== false }
   }
 
-  async #waitForCatalog(predicate) {
-    const deadline = Date.now() + this.#catalogTimeoutMs
-    let lastValue
-    for (;;) {
-      let snapshot
-      try {
-        snapshot = await this.#readSnapshot()
-      } catch {
-        snapshot = { skills: [], complete: false }
-      }
-      const result = predicate(snapshot)
-      lastValue = result.value
-      if (result.done) return { done: true, value: result.value }
-      if (Date.now() >= deadline) return { done: false, value: lastValue }
-      await delay(Math.min(this.#catalogPollIntervalMs, Math.max(1, deadline - Date.now())))
-    }
-  }
-
-  #view(skill) {
+  #view(skill, local) {
     const layout = classifyManagedPath(skill.path, this.#root)
+    const managed = local !== undefined || layout.managed
+    const reported = typeof skill.source === 'string' ? skill.source : 'unknown'
+    // A non-managed entry is never presented as belonging to the user folder:
+    // a stale or differently rooted user-dsh summary has no Delete action here.
+    const source = managed ? 'user-dsh' : (reported === 'user-dsh' ? 'other' : reported)
     return {
       name: skill.name,
-      description: skill.description,
-      ...(typeof skill.whenToUse === 'string' && skill.whenToUse.length > 0 ? { whenToUse: skill.whenToUse } : {}),
-      invocation: {
-        modelInvocable: skill.invocation?.modelInvocable !== false,
-        userInvocable: skill.invocation?.userInvocable !== false,
-      },
-      source: typeof skill.source === 'string' ? skill.source : 'unknown',
-      provider: typeof skill.provider === 'string' ? skill.provider : 'unknown',
-      ...(typeof skill.path === 'string' && skill.path.length > 0 ? { path: skill.path } : {}),
-      managed: layout.managed,
-      format: layout.format,
+      source,
+      managed,
+      format: local?.format ?? layout.format,
     }
   }
 
@@ -616,8 +665,4 @@ function errorMessage(error) {
 function mapIoError(error, code = 'IO_ERROR') {
   if (error instanceof SkillManagerError) return error
   return new SkillManagerError(code, `The filesystem operation failed: ${errorMessage(error)}`, 500)
-}
-
-function delay(milliseconds) {
-  return new Promise(resolve => setTimeout(resolve, milliseconds))
 }

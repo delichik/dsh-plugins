@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Global prompt",
-    "description": "Provides a shared global system prompt for all sessions, agents, and subagents. Edit it in Settings → Global prompt."
+    "description": "Set a shared system prompt for all sessions, agents, and subagents in Settings → Global prompt."
   }
 }

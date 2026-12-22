@@ -92,84 +92,74 @@ const COPY = {
   zh: {
     htmlLang: 'zh-CN',
     title: '输入访问密码 · DSH Web 访问',
-    description: '请输入访问密码，以进入受保护的 DSH Web UI 外部访问入口。',
-    titleUnavailable: '访问密码尚未设置 · DSH Web 访问',
-    descriptionUnavailable: '此 DSH Web UI 外部访问入口尚未设置访问密码，暂时无法登录。',
+    description: '输入访问密码，进入 DSH Web UI。',
+    titleUnavailable: '未设置访问密码 · DSH Web 访问',
+    descriptionUnavailable: '此入口尚未设置访问密码，暂时无法登录。',
     brandName: 'DSH Web 访问',
-    brandTagline: '外部访问入口',
     heading: '输入访问密码',
-    lead: '您正在访问受保护的 DSH Web UI 外部访问入口。请输入设备所有者设置的访问密码以继续。',
-    headingUnavailable: '此入口尚未设置访问密码',
-    leadUnavailable: '设置访问密码后，方可从此入口进入 DSH Web UI。',
+    headingUnavailable: '未设置访问密码',
     label: '访问密码',
     labelHint: '区分大小写',
-    placeholder: '请输入访问密码',
+    placeholder: '输入密码',
     placeholderUnavailable: '访问密码尚未设置',
     submit: '进入 DSH Web UI',
     submitUnavailable: '暂时无法登录',
-    assist: '验证成功后，此浏览器将保持登录状态。',
-    hint: '访问密码由设备所有者在 DSH 的 <strong>设置 → Web 访问</strong> 页面中设置和管理。',
-    transport: '此入口通过未加密的 HTTP 连接提供，请仅在可信网络中访问并输入访问密码。',
+    transport: '此入口使用未加密的 HTTP，请仅在可信网络中访问。',
     errors: {
       invalid: {
         title: '访问密码不正确',
-        body: '请检查后重新输入，并注意区分大小写。如仍无法登录，请联系此入口的管理员。',
+        body: '请重新输入，注意区分大小写。',
       },
       'rate-limited': {
-        title: '尝试次数过多，请稍后重试',
-        body: '为保护此入口，登录已暂时受限。请在 <strong>{seconds}</strong>后重试。',
+        title: '尝试次数过多，请稍后再试',
+        body: '请在 <strong>{seconds}</strong> 秒后重试。',
       },
       unavailable: {
-        title: '此入口暂时不可用',
-        body: '尚未设置访问密码，因此暂时无法登录。请在运行 DSH 的设备上打开 <strong>设置 → Web 访问</strong> 页面，设置访问密码后重试。',
+        title: '暂时无法登录',
+        body: '尚未设置访问密码。请在运行 DSH 的设备上打开 <strong>设置 → Web 访问</strong> 并设置密码。',
       },
     },
     notices: {
       'signed-out': {
-        title: '您已退出登录',
-        body: '此浏览器上的访问会话已结束。如需继续使用，请重新输入访问密码。',
+        title: '已退出登录',
+        body: '请重新输入访问密码。',
       },
     },
   },
   en: {
     htmlLang: 'en',
     title: 'Enter access password · DSH Web Access',
-    description: 'Enter the access password to open the protected external entry to the DSH Web UI.',
+    description: 'Enter the access password for DSH Web UI.',
     titleUnavailable: 'Access password not set · DSH Web Access',
-    descriptionUnavailable: 'No access password has been set for this external entry to the DSH Web UI. Sign-in is currently unavailable.',
+    descriptionUnavailable: 'No access password is set for this entry. Sign-in is unavailable.',
     brandName: 'DSH Web Access',
-    brandTagline: 'External entry',
     heading: 'Enter access password',
-    lead: 'You are accessing a protected external entry to the DSH Web UI. Enter the access password set by the device owner to continue.',
-    headingUnavailable: 'No access password has been set for this entry',
-    leadUnavailable: 'Sign-in is unavailable until an access password is set. Once an access password is set, the DSH Web UI can be accessed through this entry.',
+    headingUnavailable: 'No access password',
     label: 'Access password',
     labelHint: 'Case-sensitive',
-    placeholder: 'Enter access password',
+    placeholder: 'Password',
     placeholderUnavailable: 'Access password not set',
     submit: 'Continue to DSH Web UI',
     submitUnavailable: 'Sign-in unavailable',
-    assist: 'After successful verification, this browser will remain signed in.',
-    hint: 'The access password is set and managed by the device owner in DSH <strong>Settings → Web access</strong>.',
-    transport: 'This entry is provided over an unencrypted HTTP connection. Enter your access password only on a trusted network.',
+    transport: 'This entry uses unencrypted HTTP. Use it only on a trusted network.',
     errors: {
       invalid: {
         title: 'Incorrect access password',
-        body: 'Check the password and try again. It is case-sensitive. If sign-in still fails, contact the administrator of this entry.',
+        body: 'Check the password and try again. It is case-sensitive.',
       },
       'rate-limited': {
-        title: 'Too many attempts. Please wait.',
-        body: 'Sign-in has been temporarily limited to protect this entry. Try again in <strong>{seconds}</strong>.',
+        title: 'Too many attempts. Try again later.',
+        body: 'Try again in <strong>{seconds}</strong>.',
       },
       unavailable: {
-        title: 'This entry is temporarily unavailable',
-        body: 'No access password has been set, so sign-in is currently unavailable. On the device running DSH, open <strong>Settings → Web access</strong>, set an access password, and try again.',
+        title: 'Sign-in unavailable',
+        body: 'No access password is set. On the device running DSH, open <strong>Settings → Web access</strong> and set one.',
       },
     },
     notices: {
       'signed-out': {
-        title: 'You have been signed out',
-        body: 'Your access session in this browser has ended. Enter the access password again to continue.',
+        title: 'Signed out',
+        body: 'Enter the access password again to continue.',
       },
     },
   },
@@ -980,7 +970,6 @@ export function renderLoginPage(options) {
   const pageTitle = unavailable ? copy.titleUnavailable : copy.title
   const pageDescription = unavailable ? copy.descriptionUnavailable : copy.description
   const heading = unavailable ? copy.headingUnavailable : copy.heading
-  const lead = unavailable ? copy.leadUnavailable : copy.lead
 
   /* ---- Banners ---------------------------------------------------------- */
   const banners = []
@@ -1006,16 +995,6 @@ export function renderLoginPage(options) {
   const submitLabel = escapeHtml(unavailable ? copy.submitUnavailable : copy.submit)
 
   /* ---- Post-form helpers ------------------------------------------------ */
-  // Unavailable: the banner already explains the fix and the form cannot be used,
-  // so the session note and the owner hint would only repeat it.
-  const helperBlock = unavailable
-    ? ''
-    : [
-        `      <p class="assist">${ICONS.lock}<span>${escapeHtml(copy.assist)}</span></p>`,
-        '      <hr class="rule">',
-        `      <p class="hint">${copy.hint}</p>`,
-        '',
-      ].join('\n')
   // Unavailable: the form is disabled, so do not tell visitors to protect a
   // password they cannot enter. The banner already explains the HTTP limit.
   const footerBlock = unavailable
@@ -1046,12 +1025,10 @@ ${PAGE_CSS}
         ${EMBLEM}
         <span class="brand-text">
           <span class="brand-name">${escapeHtml(copy.brandName)}</span>
-          <span class="brand-tagline">${escapeHtml(copy.brandTagline)}</span>
         </span>
       </header>
       <div class="intro">
         <h1 class="title" id="login-title">${escapeHtml(heading)}</h1>
-        <p class="lead">${escapeHtml(lead)}</p>
       </div>
 ${bannerBlock}      <form class="login-form" method="post" action="${LOGIN_PATH}">
         <div class="label-row">
@@ -1062,7 +1039,7 @@ ${bannerBlock}      <form class="login-form" method="post" action="${LOGIN_PATH}
         <input type="hidden" name="next" value="${escapeHtml(next)}">
         <button class="submit" type="submit"${buttonDisabled}>${submitLabel}${ICONS.arrow}</button>
       </form>
-${helperBlock}    </section>
+    </section>
 ${footerBlock}  </main>
 </div>
 </body>

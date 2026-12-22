@@ -161,40 +161,79 @@ test('classifyManagedPath accepts only direct user-root entries', async (t) => {
   }
 })
 
-test('list marks managed entries and never includes instruction bodies', async (t) => {
+test('list returns compact ownership fields and never includes content or runtime conditions', async (t) => {
   const managedDir = { name: 'alpha', description: 'Alpha skill.', invocation: invocation(), source: 'user-dsh', provider: 'filesystem' }
   const managedFlat = { name: 'beta', description: 'Beta skill.', whenToUse: 'For beta work.', invocation: invocation({ userInvocable: false }), source: 'user-dsh', provider: 'filesystem' }
   const bundled = { name: 'builtin', description: 'Built in.', invocation: invocation(), source: 'bundled', provider: 'filesystem' }
   const virtual = { name: 'virtual', description: 'Runtime.', invocation: invocation({ modelInvocable: false }), source: 'runtime', provider: 'runtime' }
+  const misplaced = { name: 'misplaced', description: 'Another root.', invocation: invocation(), source: 'user-dsh', provider: 'filesystem' }
   const registry = new FakeRegistry()
   const fx = await fixture(t, { registry })
   managedDir.path = path.join(fx.root, 'alpha', 'SKILL.md')
   managedDir.content = 'SECRET BODY'
   managedFlat.path = path.join(fx.root, 'beta.md')
   bundled.path = path.join(fx.base, 'install', 'skills', 'builtin', 'SKILL.md')
+  misplaced.path = path.join(fx.base, 'another-home', 'skills', 'misplaced', 'SKILL.md')
   await mkdir(fx.root, { recursive: true })
+  await mkdir(path.join(fx.root, 'alpha'), { recursive: true })
+  await writeFile(path.join(fx.root, 'alpha', 'SKILL.md'), skillMarkdown('alpha'))
   await writeFile(path.join(fx.root, 'beta.md'), skillMarkdown('beta'))
-  registry.items = new Map([managedDir, managedFlat, bundled, virtual].map(skill => [skill.name, skill]))
+  registry.items = new Map([managedDir, managedFlat, bundled, virtual, misplaced].map(skill => [skill.name, skill]))
 
   const result = await fx.manager.list()
   assert.equal(result.root, fx.root)
   assert.equal(result.rootExists, true)
   assert.equal(result.complete, true)
-  assert.deepEqual(result.skills.map(skill => skill.name), ['alpha', 'beta', 'builtin', 'virtual'])
-  const alpha = result.skills.find(skill => skill.name === 'alpha')
-  assert.equal(alpha.managed, true)
-  assert.equal(alpha.format, 'directory')
-  assert.equal(alpha.path, managedDir.path)
-  assert.equal(Object.hasOwn(alpha, 'content'), false)
-  const beta = result.skills.find(skill => skill.name === 'beta')
-  assert.equal(beta.managed, true)
-  assert.equal(beta.format, 'flat')
-  assert.equal(beta.whenToUse, 'For beta work.')
-  assert.deepEqual(beta.invocation, { modelInvocable: true, userInvocable: false })
-  assert.equal(result.skills.find(skill => skill.name === 'builtin').managed, false)
-  assert.equal(result.skills.find(skill => skill.name === 'virtual').managed, false)
-  assert.equal(result.skills.find(skill => skill.name === 'virtual').format, 'virtual')
-  assert.equal(Object.hasOwn(result.skills.find(skill => skill.name === 'virtual'), 'path'), false)
+  assert.deepEqual(result.skills.map(skill => skill.name), ['alpha', 'beta', 'builtin', 'misplaced', 'virtual'])
+  for (const skill of result.skills) {
+    assert.deepEqual(Object.keys(skill).sort(), ['format', 'managed', 'name', 'source'])
+  }
+  assert.deepEqual(result.skills.find(skill => skill.name === 'alpha'), {
+    name: 'alpha', source: 'user-dsh', managed: true, format: 'directory',
+  })
+  assert.deepEqual(result.skills.find(skill => skill.name === 'beta'), {
+    name: 'beta', source: 'user-dsh', managed: true, format: 'flat',
+  })
+  assert.deepEqual(result.skills.find(skill => skill.name === 'builtin'), {
+    name: 'builtin', source: 'bundled', managed: false, format: 'external',
+  })
+  assert.deepEqual(result.skills.find(skill => skill.name === 'misplaced'), {
+    name: 'misplaced', source: 'other', managed: false, format: 'external',
+  })
+  assert.deepEqual(result.skills.find(skill => skill.name === 'virtual'), {
+    name: 'virtual', source: 'runtime', managed: false, format: 'virtual',
+  })
+})
+
+test('a user-root skill stays manageable when the visible registry entry is another bundled copy', async (t) => {
+  const registry = new FakeRegistry()
+  const fx = await fixture(t, { registry })
+  await makeBundle(path.join(fx.root, 'humanizer'), 'humanizer')
+  registry.items.set('humanizer', {
+    name: 'humanizer', description: 'Bundled description.', invocation: invocation(), source: 'bundled',
+    provider: 'filesystem', path: path.join(fx.base, 'install', 'skills', 'humanizer', 'SKILL.md'),
+  })
+  const listed = await fx.manager.list()
+  assert.deepEqual(listed.skills, [{
+    name: 'humanizer', source: 'user-dsh', managed: true, format: 'directory',
+  }])
+  const removed = await fx.manager.remove('humanizer')
+  assert.deepEqual(removed, { name: 'humanizer', removed: true, synced: true })
+  assert.equal(existsSync(path.join(fx.root, 'humanizer')), false)
+  assert.equal(registry.items.has('humanizer'), true, 'the registry-owned bundled copy is only hidden, never modified')
+  const after = await fx.manager.list()
+  assert.deepEqual(after.skills, [{
+    name: 'humanizer', source: 'bundled', managed: false, format: 'external',
+  }])
+})
+
+test('list includes installed user-root skills that the global snapshot scope omits', async (t) => {
+  const { manager, root } = await fixture(t)
+  await makeBundle(path.join(root, 'scoped-skill'), 'scoped-skill')
+  const result = await manager.list()
+  assert.deepEqual(result.skills, [{
+    name: 'scoped-skill', source: 'user-dsh', managed: true, format: 'directory',
+  }])
 })
 
 test('list reports a missing root without treating it as an error', async (t) => {
@@ -205,23 +244,9 @@ test('list reports a missing root without treating it as an error', async (t) =>
   assert.deepEqual(result.skills, [])
 })
 
-test('detail returns full instructions for managed and read-only skills', async (t) => {
-  const skill = {
-    name: 'alpha',
-    description: 'Alpha.',
-    invocation: invocation(),
-    source: 'bundled',
-    provider: 'filesystem',
-    path: path.join('C:\\elsewhere', 'alpha', 'SKILL.md'),
-    content: 'Full body',
-  }
-  const registry = new FakeRegistry([skill])
-  const { manager } = await fixture(t, { registry })
-  const result = await manager.detail('alpha')
-  assert.equal(result.content, 'Full body')
-  assert.equal(result.managed, false)
-  await assert.rejects(manager.detail('missing'), expectCode('SKILL_NOT_FOUND'))
-  await assert.rejects(manager.detail('../alpha'), expectCode('INVALID_NAME'))
+test('manager exposes no skill-content reader', async (t) => {
+  const { manager } = await fixture(t)
+  assert.equal(manager.detail, undefined)
 })
 
 test('install copies a folder bundle and its resources without touching the source', async (t) => {
@@ -230,13 +255,11 @@ test('install copies a folder bundle and its resources without touching the sour
   const original = await readFile(path.join(source, 'SKILL.md'), 'utf8')
 
   const result = await manager.install(source)
-  assert.equal(result.synced, false)
-  assert.equal(result.skill.name, 'demo-skill')
-  assert.equal(result.skill.managed, true)
-  assert.equal(result.skill.format, 'directory')
-  assert.equal(result.skill.source, 'user-dsh')
-  assert.equal(result.skill.whenToUse, 'When testing installs.')
-  assert.equal(result.skill.path, path.join(root, 'demo-skill', 'SKILL.md'))
+  assert.equal(result.synced, true)
+  assert.equal(result.disabled, false)
+  assert.deepEqual(result.skill, {
+    name: 'demo-skill', source: 'user-dsh', managed: true, format: 'directory',
+  })
   assert.equal(await readFile(path.join(root, 'demo-skill', 'SKILL.md'), 'utf8'), original)
   assert.equal(await readFile(path.join(root, 'demo-skill', 'references', 'guide.md'), 'utf8'), 'Guide for demo-skill.\n')
   assert.equal(await readFile(path.join(root, 'demo-skill', 'scripts', 'check.js'), 'utf8'), 'export const ok = true\n')
@@ -251,10 +274,10 @@ test('install copies a flat Markdown skill and respects quoted and tilde paths',
   const raw = skillMarkdown('flat-skill', 'user-invocable: false\n')
   await writeFile(sourceFile, raw)
   const result = await manager.install(`  "~/flat-source.md"  `)
-  assert.equal(result.skill.name, 'flat-skill')
-  assert.equal(result.skill.format, 'flat')
-  assert.equal(result.skill.path, path.join(root, 'flat-skill.md'))
-  assert.deepEqual(result.skill.invocation, { modelInvocable: true, userInvocable: false })
+  assert.equal(result.disabled, false)
+  assert.deepEqual(result.skill, {
+    name: 'flat-skill', source: 'user-dsh', managed: true, format: 'flat',
+  })
   assert.equal(await readFile(path.join(root, 'flat-skill.md'), 'utf8'), raw)
   assert.ok(existsSync(sourceFile))
 })
@@ -314,7 +337,7 @@ test('install refuses name conflicts and existing targets without overwriting', 
   await assert.rejects(manager.install(takenSource), (error) => {
     assert.equal(error.code, 'TARGET_EXISTS')
     assert.equal(error.details.registered, false)
-    assert.equal(error.details.managed, false)
+    assert.equal(error.details.managed, true)
     return true
   })
   assert.match(await readFile(path.join(root, 'taken-name', 'SKILL.md'), 'utf8'), /Follow these steps/)
@@ -381,26 +404,19 @@ test('concurrent installs of the same skill allow exactly one winner', async (t)
   assert.ok(existsSync(path.join(root, 'race-skill', 'SKILL.md')))
 })
 
-test('install reports synced once the provider catalog observes the new skill', async (t) => {
+test('install returns a compact filesystem-confirmed result without betting on the global catalog', async (t) => {
   const registry = new FakeRegistry()
-  const fx = await fixture(t, { registry, catalogTimeoutMs: 600, catalogPollIntervalMs: 5 })
-  const source = await makeBundle(path.join(fx.sources, 'watched'), 'watched-skill')
-  let polls = 0
-  registry.onSnapshot = (self) => {
-    polls += 1
-    const expected = path.join(fx.root, 'watched-skill', 'SKILL.md')
-    if (polls >= 3 && existsSync(expected) && !self.items.has('watched-skill')) {
-      self.items.set('watched-skill', {
-        name: 'watched-skill', description: 'From the registry.', whenToUse: 'Observed.',
-        invocation: invocation(), source: 'user-dsh', provider: 'filesystem', path: expected,
-      })
-    }
-  }
+  const fx = await fixture(t, { registry })
+  const source = await makeBundle(path.join(fx.sources, 'watched'), 'watched-skill', 'disable-model-invocation: true\nuser-invocable: false\n')
   const result = await fx.manager.install(source)
   assert.equal(result.synced, true)
-  assert.equal(result.skill.description, 'From the registry.')
-  assert.equal(result.skill.whenToUse, 'Observed.')
-  assert.ok(polls >= 3)
+  assert.equal(result.disabled, true)
+  assert.deepEqual(result.skill, {
+    name: 'watched-skill', source: 'user-dsh', managed: true, format: 'directory',
+  })
+  assert.equal(registry.onSnapshot, undefined)
+  const listed = await fx.manager.list()
+  assert.deepEqual(listed.skills, [result.skill])
 })
 
 test('install and remove signal the catalog to invalidate only after committed mutations', async (t) => {
@@ -436,7 +452,6 @@ test('a failing invalidation listener never turns a committed install or removal
   const registry = new FakeRegistry()
   const fx = await fixture(t, {
     registry,
-    catalogTimeoutMs: 0,
     onCatalogChanged: () => {
       signals += 1
       throw new Error('listener unavailable')
@@ -445,7 +460,7 @@ test('a failing invalidation listener never turns a committed install or removal
   const source = await makeBundle(path.join(fx.sources, 'resilient'), 'resilient-skill')
   const installed = await fx.manager.install(source)
   assert.equal(installed.skill.name, 'resilient-skill')
-  assert.equal(installed.synced, false)
+  assert.equal(installed.synced, true)
   assert.equal(signals, 1)
   assert.equal(existsSync(path.join(fx.root, 'resilient-skill', 'SKILL.md')), true)
 
@@ -455,30 +470,24 @@ test('a failing invalidation listener never turns a committed install or removal
     source: 'user-dsh', provider: 'filesystem', path: pathToSkill, content: 'Body.',
   })
   const removed = await fx.manager.remove('resilient-skill')
-  assert.deepEqual(removed, { name: 'resilient-skill', removed: true, synced: false })
+  assert.deepEqual(removed, { name: 'resilient-skill', removed: true, synced: true })
   assert.equal(signals, 2)
   assert.equal(existsSync(pathToSkill), false)
 })
 
-test('remove deletes a managed directory bundle and returns synced removal', async (t) => {
+test('remove deletes a managed directory bundle and hides the stale registry entry', async (t) => {
   const registry = new FakeRegistry()
-  const fx = await fixture(t, { registry, catalogTimeoutMs: 600, catalogPollIntervalMs: 5 })
+  const fx = await fixture(t, { registry })
   await makeBundle(path.join(fx.root, 'demo-skill'), 'demo-skill')
   const skillFile = path.join(fx.root, 'demo-skill', 'SKILL.md')
   registry.items.set('demo-skill', {
     name: 'demo-skill', description: 'Demo.', invocation: invocation(), source: 'user-dsh',
     provider: 'filesystem', path: skillFile, content: 'Body.',
   })
-  let polls = 0
-  registry.onSnapshot = (self) => {
-    polls += 1
-    if (polls >= 2 && !existsSync(skillFile)) self.items.delete('demo-skill')
-  }
   const result = await fx.manager.remove('demo-skill')
   assert.deepEqual(result, { name: 'demo-skill', removed: true, synced: true })
   assert.equal(existsSync(path.join(fx.root, 'demo-skill')), false)
   assert.equal(existsSync(path.join(fx.root, 'demo-skill', 'references', 'guide.md')), false)
-  assert.ok(polls >= 2)
   assert.deepEqual(await fx.manager.list().then(list => list.skills), [])
 })
 
@@ -494,7 +503,7 @@ test('remove deletes a flat managed file only', async (t) => {
     provider: 'filesystem', path: file, content: 'Body.',
   })
   const result = await manager.remove('flat-skill')
-  assert.deepEqual(result, { name: 'flat-skill', removed: true, synced: false })
+  assert.deepEqual(result, { name: 'flat-skill', removed: true, synced: true })
   assert.equal(existsSync(file), false)
   assert.equal(existsSync(sibling), true)
 })
@@ -527,7 +536,7 @@ test('remove validates names and reports missing skills', async (t) => {
   await assert.rejects(manager.remove('../escape'), expectCode('INVALID_NAME'))
   await assert.rejects(manager.remove('UPPER'), expectCode('INVALID_NAME'))
   await assert.rejects(manager.remove('missing'), expectCode('SKILL_NOT_FOUND'))
-  assert.deepEqual(registry.getCalls, ['missing'])
+  assert.deepEqual(registry.getCalls, [], 'removal never loads skill content')
 
   registry.items.set('ghost', {
     name: 'ghost', description: 'Gone.', invocation: invocation(), source: 'user-dsh',

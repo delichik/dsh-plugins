@@ -87,7 +87,7 @@ test('Chinese and English dictionaries are complete and keep interpolation place
     'FRONTMATTER_NOT_MAPPING', 'MISSING_FIELDS', 'INVALID_NAME', 'INVALID_INVOCATION', 'LEGACY_INVOCATION_KEY',
     'TARGET_EXISTS', 'ALREADY_EXISTS', 'ALREADY_EXISTS_MANAGED', 'ALREADY_EXISTS_READONLY',
     'INSTALL_FAILED', 'CATALOG_UNAVAILABLE', 'INVALID_REQUEST',
-    'INTERNAL', 'IO_ERROR', 'DELETE_FAILED', 'DETAIL_FAILED', 'SKILL_NOT_FOUND', 'SKILL_NOT_MANAGED',
+    'INTERNAL', 'IO_ERROR', 'DELETE_FAILED', 'SKILL_NOT_FOUND', 'SKILL_NOT_MANAGED',
     'NETWORK_ERROR', 'HTTP_ERROR', 'UNKNOWN',
     'INVALID_GITHUB_URL', 'UNSUPPORTED_REMOTE_URL', 'REMOTE_NOT_FOUND', 'REMOTE_REF_NOT_FOUND',
     'REMOTE_RATE_LIMITED', 'REMOTE_UNAVAILABLE', 'REMOTE_INVALID_RESPONSE', 'REMOTE_NO_SKILL',
@@ -98,6 +98,32 @@ test('Chinese and English dictionaries are complete and keep interpolation place
     assert.ok(Object.hasOwn(zh, `err_${code}`), `zh error copy for ${code}`)
     assert.ok(Object.hasOwn(en, `err_${code}`), `en error copy for ${code}`)
   }
+})
+
+test('the skill list shows names and ownership only, with no content viewer or runtime conditions', async () => {
+  const { dictionaries } = await collectRegistrations()
+  const { zh, en } = dictionaries.skillManager
+  for (const key of [
+    'view', 'hide', 'viewSkill', 'hideSkill', 'badgeDisabled',
+    'detailInstructions', 'detailWhen', 'detailInvocation', 'detailSource', 'detailPath',
+    'detailLoading', 'detailEmpty', 'invBoth', 'invModelOnly', 'invUserOnly', 'invNone',
+  ]) {
+    assert.equal(Object.hasOwn(zh, key), false, `removed Chinese key ${key}`)
+    assert.equal(Object.hasOwn(en, key), false, `removed English key ${key}`)
+  }
+  const source = await readFile(CLIENT_SOURCE, 'utf8')
+  assert.doesNotMatch(source, /requestJson\(['"]detail['"]/)
+  assert.doesNotMatch(source, /skill\.(?:description|whenToUse|invocation)\b/)
+  assert.doesNotMatch(source, /className: 'dsh-sm-description'/)
+  assert.doesNotMatch(source, /dsh-sm-detail|dsh-sm-invocation|dsh-sm-facts|dsh-sm-pre\b/)
+  assert.match(source, /const unavailable = result\.disabled === true/)
+})
+
+test('delete reconciliation hides only the removed managed copy, not a same-named read-only skill', async () => {
+  const source = await readFile(CLIENT_SOURCE, 'utf8')
+  assert.match(source, /!skills\.some\(skill => skill\.name === name && skill\.managed === true\)\) sync\.deletes\.delete\(name\)/)
+  assert.match(source, /!\(skill\.managed === true && sync\.deletes\.has\(skill\.name\)\)/)
+  assert.match(source, /refreshed\.skills\.some\(skill => skill\.name === name && skill\.managed === true\)/)
 })
 
 test('install and delete copy never delegates catalog refresh to the user', async () => {

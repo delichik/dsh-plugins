@@ -2,7 +2,7 @@
   "name": "@local/dsh-web-access",
   "version": "1.0.0",
   "private": true,
-  "description": "Provides a configurable access gateway for the DSH Web UI with optional password protection.",
+  "description": "Adds a configurable Web access entry for the DSH Web UI, with optional password protection.",
   "license": "MIT",
   "type": "module",
   "exports": {

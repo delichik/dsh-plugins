@@ -123,7 +123,6 @@ async function installFixture(t, remote) {
     skills: registry,
     root,
     homedir: path.join(base, 'userhome'),
-    catalogTimeoutMs: 0,
     remote,
   })
   return { base, root, registry, manager }
@@ -325,10 +324,9 @@ test('SkillManager.install accepts a GitHub link and installs through the normal
   })
   const { manager, root } = await installFixture(t, { fetch: github.fetch })
   const result = await manager.install('https://github.com/blader/humanizer')
-  assert.equal(result.skill.name, 'humanizer-like')
-  assert.equal(result.skill.managed, true)
-  assert.equal(result.skill.source, 'user-dsh')
-  assert.equal(result.skill.path, path.join(root, 'humanizer-like', 'SKILL.md'))
+  assert.deepEqual(result.skill, {
+    name: 'humanizer-like', source: 'user-dsh', managed: true, format: 'directory',
+  })
   assert.equal(await readFile(path.join(root, 'humanizer-like', 'SKILL.md'), 'utf8'), humanizerLike)
   assert.equal(await readFile(path.join(root, 'humanizer-like', 'references', 'guide.md'), 'utf8'), 'Guide\n')
   assert.equal(existsSync(path.join(root, 'humanizer-like', 'README.md')), false)

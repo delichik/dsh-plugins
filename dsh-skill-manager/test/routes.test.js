@@ -19,10 +19,6 @@ function stubManager(overrides = {}) {
       calls.push(['list'])
       return { root: 'C:\\Users\\tester\\.dsh\\skills', rootExists: true, complete: true, skills: [] }
     },
-    async detail(name) {
-      calls.push(['detail', name])
-      return { name, description: 'Found.', content: 'Instructions.', managed: false }
-    },
     async install(sourcePath) {
       calls.push(['install', sourcePath])
       return { skill: { name: 'installed-skill', managed: true }, synced: true }
@@ -40,15 +36,15 @@ test('routes live below the authenticated skill-manager API namespace', () => {
   assert.equal(ROUTE_PREFIX, '/api/skill-manager')
   assert.deepEqual(ROUTES, {
     catalog: '/api/skill-manager/catalog',
-    detail: '/api/skill-manager/detail',
     install: '/api/skill-manager/install',
     remove: '/api/skill-manager/delete',
   })
 })
 
-test('catalog, detail, install, and delete handlers wrap manager results', async () => {
+test('catalog, install, and delete handlers wrap manager results without exposing content', async () => {
   const { manager, calls } = stubManager()
   const handlers = createRouteHandlers(manager)
+  assert.equal(handlers.detail, undefined)
 
   const catalog = await handlers.catalog(new Request('http://127.0.0.1/api/skill-manager/catalog'))
   assert.equal(catalog.status, 200)
@@ -56,12 +52,6 @@ test('catalog, detail, install, and delete handlers wrap manager results', async
   assert.equal(catalog.headers.get('content-type'), 'application/json; charset=utf-8')
   assert.deepEqual(await catalog.json(), {
     ok: true, root: 'C:\\Users\\tester\\.dsh\\skills', rootExists: true, complete: true, skills: [],
-  })
-
-  const detail = await handlers.detail(jsonRequest(ROUTES.detail, { name: 'alpha' }))
-  assert.equal(detail.status, 200)
-  assert.deepEqual(await detail.json(), {
-    ok: true, skill: { name: 'alpha', description: 'Found.', content: 'Instructions.', managed: false },
   })
 
   const install = await handlers.install(jsonRequest(ROUTES.install, { path: 'D:\\skills\\alpha' }))
@@ -72,7 +62,7 @@ test('catalog, detail, install, and delete handlers wrap manager results', async
   assert.equal(removed.status, 200)
   assert.deepEqual(await removed.json(), { ok: true, name: 'alpha', removed: true, synced: true })
 
-  assert.deepEqual(calls, [['list'], ['detail', 'alpha'], ['install', 'D:\\skills\\alpha'], ['remove', 'alpha']])
+  assert.deepEqual(calls, [['list'], ['install', 'D:\\skills\\alpha'], ['remove', 'alpha']])
 })
 
 test('expected manager failures keep their status, code, and message', async () => {
@@ -82,7 +72,7 @@ test('expected manager failures keep their status, code, and message', async () 
         name: 'alpha', source: 'bundled', managed: false,
       })
     },
-    async detail() {
+    async remove() {
       throw new SkillManagerError('SKILL_NOT_FOUND', 'No skill is available.', 404)
     },
   })
@@ -99,7 +89,7 @@ test('expected manager failures keep their status, code, and message', async () 
     },
   })
 
-  const missing = await handlers.detail(jsonRequest(ROUTES.detail, { name: 'missing' }))
+  const missing = await handlers.remove(jsonRequest(ROUTES.remove, { name: 'missing' }))
   assert.equal(missing.status, 404)
   assert.equal((await missing.json()).error.code, 'SKILL_NOT_FOUND')
 })
@@ -128,7 +118,7 @@ test('POST routes validate media type, JSON, shape, and size before calling the 
   const { manager, calls } = stubManager()
   const handlers = createRouteHandlers(manager)
 
-  const wrongType = await handlers.detail(jsonRequest(ROUTES.detail, 'name=alpha', { 'content-type': 'application/x-www-form-urlencoded' }))
+  const wrongType = await handlers.remove(jsonRequest(ROUTES.remove, 'name=alpha', { 'content-type': 'application/x-www-form-urlencoded' }))
   assert.equal(wrongType.status, 415)
   assert.equal((await wrongType.json()).error.code, 'INVALID_REQUEST')
 
@@ -144,12 +134,12 @@ test('POST routes validate media type, JSON, shape, and size before calling the 
   assert.equal(oversized.status, 413)
   assert.equal((await oversized.json()).error.code, 'INVALID_REQUEST')
 
-  const okWithCharset = await handlers.detail(jsonRequest(ROUTES.detail, { name: 'alpha' }, { 'content-type': 'Application/JSON; charset=utf-8' }))
+  const okWithCharset = await handlers.remove(jsonRequest(ROUTES.remove, { name: 'alpha' }, { 'content-type': 'Application/JSON; charset=utf-8' }))
   assert.equal(okWithCharset.status, 200)
-  assert.deepEqual(calls, [['detail', 'alpha']])
+  assert.deepEqual(calls, [['remove', 'alpha']])
 })
 
-test('apply registers four buffered Fetch routes, an invalidation provider, and injects the required services', async () => {
+test('apply registers three buffered Fetch routes, an invalidation provider, and injects the required services', async () => {
   assert.deepEqual(inject, ['skills', 'connection'])
   const routes = []
   const effects = []
@@ -170,12 +160,11 @@ test('apply registers four buffered Fetch routes, an invalidation provider, and 
   }
   apply(ctx)
   assert.deepEqual(routes.map(route => route.path), Object.values(ROUTES))
-  assert.deepEqual(routes.map(route => route.methods), [['GET'], ['POST'], ['POST'], ['POST']])
+  assert.deepEqual(routes.map(route => route.methods), [['GET'], ['POST'], ['POST']])
   assert.ok(routes.every(route => route.requestBody === 'buffered' && typeof route.fetch === 'function'))
   assert.deepEqual(effects.map(effect => effect.label), [
     'skill-manager: catalog invalidation',
     'skill-manager: /api/skill-manager/catalog',
-    'skill-manager: /api/skill-manager/detail',
     'skill-manager: /api/skill-manager/install',
     'skill-manager: /api/skill-manager/delete',
   ])
