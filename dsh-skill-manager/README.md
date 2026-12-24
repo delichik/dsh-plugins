@@ -1,6 +1,6 @@
 # 技能管理
 
-在「设置 → 技能管理」中安装、列出和删除用户级 skill。适用于 DSH `0.3.0-rc.4`。
+在「设置 → 技能管理」中安装、列出和删除用户级 skill。适用于 DSH `0.4.0-alpha.1`（插件 `1.4.0` 起，`engines.dsh` 为 `^0.4.0-alpha.1`）。界面和操作流程与旧版一致，用户 skill 目录的解析规则与当前 DSH 保持一致。
 
 ## 安装
 
@@ -24,8 +24,8 @@
 
 ## 说明
 
-- 用户 skill 默认保存在 `~/.dsh/skills`；设置 `DSH_HOME` 时为 `$DSH_HOME\skills`。
-- 页面显示全局可用的 skill 和用户 skill 目录中的有效 skill；仅属于其他 Agent 预设且不在用户目录的 skill 不在此列出。
+- 用户 skill 默认保存在 `~/.dsh/skills`；设置 `DSH_HOME` 时为 `$DSH_HOME\skills`，空白值视为未设置，`~`、`~/`、`~\` 会展开为系统用户目录。这与 DSH 文件系统 skill 提供方的 `resolveDshHome()` 一致。
+- 页面显示 `ctx.skills.snapshot()` 全局层中可用的 skill，以及 `<dshHome>/skills` 中的有效 skill；仅属于其他 Agent 预设（通过预设的自定义目录或预设作用域挂载）且不在用户目录的 skill 不在全局层中，因此不在此列出。
 - 卸载本插件只移除设置页，已安装的 skill 仍保留。
 
 ## 开发与测试
@@ -36,4 +36,4 @@ Host 入口和逻辑在 `index.js`、`manager.js`、`remote.js`、`routes.js`，
 node --test
 ```
 
-可选的进程内集成检查见 `test/real-registry.integration.mjs`，用 DSH 的 Node 模式运行。
+可选的进程内集成检查见 `test/real-registry.integration.mjs`，用 DSH 的 Node 模式运行。直接执行 `node --test` 时若没有 DSH 运行时环境，该脚本会打印 `SKIP` 并正常退出；在 DSH 自带环境（已设置 `DSH_INSTALL_DIR` 与 `ELECTRON_RUN_AS_NODE=1`）中运行则挂载真实的 `dsh-skill`、`dsh-skill-filesystem` 与 Cordis 服务，并用内置的假 GitHub 响应覆盖远程安装，不访问外网。

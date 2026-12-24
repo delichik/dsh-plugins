@@ -43,11 +43,13 @@ export function apply(ctx, config) {
         requestBody: 'buffered',
         fetch: createStateHandler(host),
       })
-      return () => {
+      // HostConnectionFetch.register() returns an asynchronous disposer; let
+      // Cordis await both route removals instead of dropping their promises.
+      return async () => {
         try {
-          disposeAction?.()
+          await disposeAction?.()
         } finally {
-          disposeState?.()
+          await disposeState?.()
         }
       }
     }, 'mcp-servers: management endpoints')

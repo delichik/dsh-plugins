@@ -19,7 +19,7 @@ export const REMOTE_LIMITS = Object.freeze({
 })
 
 const OWNER_OR_REPO = /^[A-Za-z0-9_.-]+$/
-const USER_AGENT = 'dsh-skill-manager/1.1.0'
+const USER_AGENT = 'dsh-skill-manager/1.4.0'
 
 /** True for URLs and scheme-less github.com links; local paths stay local. */
 export function isRemoteReference(input) {

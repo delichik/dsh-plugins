@@ -1332,7 +1332,7 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'locale', 'configForms', 'remote', 'remote.credentials'],
+      inject: ['slots', 'locale', 'configForms', 'remote', 'remote:credentials'],
       apply(ctx) {
         const t = ctx.locale.bind(NS)
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-web-access: dictionaries')

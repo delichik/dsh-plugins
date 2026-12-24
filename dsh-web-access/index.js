@@ -20,7 +20,7 @@ const INTERNAL_HEADER = 'x-dsh-web-access-gateway'
 /** Fetch route the Settings page reads for live listener status. */
 const STATUS_PATH = '/api/web-access/status'
 
-export const inject = ['connection', 'connection.authentication', 'webServer', 'credentials']
+export const inject = ['connection', 'connection:authentication', 'webServer', 'credentials']
 
 export const Config = z.object({
   enabled: z.boolean()

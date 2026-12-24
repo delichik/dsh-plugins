@@ -21,7 +21,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const installDir = process.env.DSH_INSTALL_DIR
-assert.ok(installDir, 'Run with the DSH runtime environment and ELECTRON_RUN_AS_NODE=1')
+if (!installDir || typeof process.versions.electron !== 'string') {
+  // `node --test` also collects this optional script. Plain Node cannot import
+  // packages that live inside app.asar (and a stock Node may lack
+  // DSH_INSTALL_DIR), so skip cleanly instead of failing the unit-test run.
+  // Run it with the DSH executable in Node mode (`ELECTRON_RUN_AS_NODE=1`).
+  console.log('SKIP real-registry integration: run with the DSH executable in Node mode (ELECTRON_RUN_AS_NODE=1)')
+  process.exit(0)
+}
 const scope = path.dirname(installDir)
 const packageEntry = (...parts) => pathToFileURL(path.join(scope, ...parts)).href
 
@@ -110,6 +117,18 @@ try {
   plugin.apply(fakeCtx)
   assert.deepEqual([...routes.keys()].sort(), Object.values(ROUTES).sort())
   const expectedRoot = path.join(tempHome, 'skills')
+
+  // The installed compatibility evaluator is what profile startup uses to
+  // accept or refuse a bundle's engines.dsh range.
+  const appBoot = await import(packageEntry('dsh-app-boot', 'lib', 'index.js'))
+  const runtimeVersion = appBoot.getDshRuntimeVersion()
+  const pluginManifest = JSON.parse(await readFile(path.join(here, '..', 'package.json'), 'utf8'))
+  assert.equal(
+    appBoot.evaluatePluginCompatibility(pluginManifest, {}, runtimeVersion),
+    undefined,
+    `package engines.dsh must accept the running DSH ${runtimeVersion}`,
+  )
+  console.log(`PASS package engines.dsh accepts the running DSH ${runtimeVersion}`)
 
   // Initial catalog comes from the real filesystem provider: one bundled skill.
   const initial = await call(ROUTES.catalog)

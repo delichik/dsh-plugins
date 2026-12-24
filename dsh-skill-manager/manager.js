@@ -33,11 +33,24 @@ export const COPY_LIMITS = Object.freeze({
   maxDepth: 16,
 })
 
-/** Resolve the same default user root as DSH's filesystem skill provider. */
+/**
+ * Resolve the same default user root as DSH's filesystem skill provider.
+ * Mirrors `resolveDshHome()` from `@deepseek-ai/dsh-home-paths`: an explicit
+ * `$DSH_HOME` wins over `~/.dsh`, a blank override counts as unset, and `~`,
+ * `~/`, `~\` expand against the OS home before the path is resolved.
+ */
 export function resolveUserSkillRoot(env = process.env, homedir = os.homedir()) {
-  const configured = typeof env.DSH_HOME === 'string' ? env.DSH_HOME.trim() : ''
-  const dshHome = configured.length > 0 ? path.resolve(configured) : path.join(homedir, '.dsh')
+  const configured = typeof env.DSH_HOME === 'string' ? env.DSH_HOME : ''
+  const dshHome = configured.trim().length > 0
+    ? path.resolve(expandHomePath(configured, homedir))
+    : path.join(homedir, '.dsh')
   return path.join(dshHome, 'skills')
+}
+
+function expandHomePath(value, homedir) {
+  if (value === '~') return homedir
+  if (value.startsWith('~/') || value.startsWith('~\\')) return path.join(homedir, value.slice(2))
+  return value
 }
 
 /** Return whether a value is a valid public skill name. */

@@ -1,6 +1,6 @@
 # Web 访问
 
-在「设置 → Web 访问」中为当前 DSH Web UI 提供独立的访问入口，可选仅本机、局域网或指定地址，并可设置访问密码。适用于 DSH `0.3.0-rc.4`。
+在「设置 → Web 访问」中为当前 DSH Web UI 提供独立的访问入口，可选仅本机、局域网或指定地址，并可设置访问密码。适用于 DSH `0.4.0-alpha.1`（`engines.dsh` 为 `^0.4.0-alpha.1`）。
 
 入口使用独立端口，把 HTTP 和 WebSocket 流量转发到 DSH。它默认关闭。关闭「启用访问入口」或停用插件后，入口立即停止监听；DSH 桌面窗口和本机服务不受影响。
 
@@ -20,6 +20,7 @@
 
 - 入口只提供 HTTP，不加密传输。访问密码、会话 Cookie 和会话内容都可能被同一网络中的其他人看到。请只在可信网络中使用，或通过 Tailscale / WireGuard 等加密隧道访问。
 - 能进入入口的人拥有 DSH 所有者权限，可操作会话、文件和工具。
+- 入口以每次启用或重新配置时生成的私有凭据访问上游，停用或重新配置会撤销旧凭据和旧访问会话。浏览器的 DSH 登录 Cookie 不会转发到上游，上游的 `Set-Cookie` 也不会返回给入口客户端。
 - 访问密码保存在 DSH 凭据库，引用名 `DSH_WEB_ACCESS_PASSWORD`，不写入插件配置。也可以在启动 DSH 前设置同名环境变量作为回退密码。
 - 同一 IP 在 5 分钟内输错 10 次后会被暂时拒绝（429）。登录 Cookie 默认有效期为 7 天。访问 `http://<入口地址>/__dsh-web-access/logout` 可退出该入口的登录，不影响桌面窗口。
 - 不提供 HTTPS 证书、内网穿透、DDNS 或按用户分配权限。
@@ -45,3 +46,5 @@
 ## 开发与测试
 
 Host 插件在 `index.js`，网关在 `gateway.js`，登录页在 `login-page.js`，设置页在 `client.js`。在本目录运行 `node --test`。
+
+自 `1.0.1` 起适配 DSH `0.4.0-alpha.1`：Host 注入键由 `connection.authentication` 改为 `connection:authentication`，设置页注入键由 `remote.credentials` 改为 `remote:credentials`（`ctx.connection.authentication`、`ctx.remote.credentials` 等属性访问写法不变）。此前 `1.0.0` 面向 DSH `0.3.0-rc.4`。

@@ -1,6 +1,6 @@
 # DSH 插件
 
-本仓库收录四个供本机使用的 DeepSeek Harness 插件，位于 `D:\NewSpace\dsh-plugins`。每个子目录是一个独立插件，互不依赖。
+本仓库收录四个供本机使用的 DeepSeek Harness 插件，位于 `D:\workspace\dsh-plugins`，均适配 DSH `0.4.0-alpha.1`。每个子目录是一个独立插件，互不依赖。
 
 | 插件 | 用途 |
 | --- | --- |
@@ -16,13 +16,13 @@
 在 DSH 的「插件」页面选择「添加插件」，选择本地目录并填写插件路径，例如：
 
 ```text
-D:\NewSpace\dsh-plugins\dsh-global-prompt
+D:\workspace\dsh-plugins\dsh-global-prompt
 ```
 
 如已安装 `dsh` 命令行工具，也可执行：
 
 ```powershell
-dsh plugin add D:\NewSpace\dsh-plugins\dsh-global-prompt
+dsh plugin add D:\workspace\dsh-plugins\dsh-global-prompt
 ```
 
 DSH 会把插件链接到当前 profile。修改插件文件后，请在插件页面禁用再启用相应插件，或重启 DSH。卸载也在插件页面完成。

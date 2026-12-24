@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-global-prompt",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Sets a shared system prompt for all DeepSeek Harness sessions, agents, and subagents.",
   "license": "MIT",
@@ -21,7 +21,7 @@
     "icon.svg"
   ],
   "engines": {
-    "dsh": "^0.3.0-rc.4"
+    "dsh": "^0.4.0-alpha.1"
   },
   "dependencies": {
     "@deepseek-ai/schemastery": "~3.20.1"

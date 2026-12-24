@@ -146,6 +146,11 @@ test('parseSkillMarkdown rejects malformed skills with stable codes', () => {
 test('resolveUserSkillRoot follows DSH_HOME and defaults to ~/.dsh', () => {
   assert.equal(resolveUserSkillRoot({}, 'C:\\Users\\tester'), path.join('C:\\Users\\tester', '.dsh', 'skills'))
   assert.equal(resolveUserSkillRoot({ DSH_HOME: 'D:\\custom-dsh' }, 'C:\\Users\\tester'), path.join('D:\\custom-dsh', 'skills'))
+  // DSH's resolveDshHome treats a blank override as unset and expands ~ like the shell.
+  assert.equal(resolveUserSkillRoot({ DSH_HOME: '   ' }, 'C:\\Users\\tester'), path.join('C:\\Users\\tester', '.dsh', 'skills'))
+  assert.equal(resolveUserSkillRoot({ DSH_HOME: '~' }, 'C:\\Users\\tester'), path.join('C:\\Users\\tester', 'skills'))
+  assert.equal(resolveUserSkillRoot({ DSH_HOME: '~\\portable-dsh' }, 'C:\\Users\\tester'), path.join('C:\\Users\\tester', 'portable-dsh', 'skills'))
+  assert.equal(resolveUserSkillRoot({ DSH_HOME: '~/portable-dsh' }, 'C:\\Users\\tester'), path.join('C:\\Users\\tester', 'portable-dsh', 'skills'))
 })
 
 test('classifyManagedPath accepts only direct user-root entries', async (t) => {
