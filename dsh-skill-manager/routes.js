@@ -80,7 +80,7 @@ export function createRouteHandlers(manager, options = {}) {
     catalog: handled(async () => manager.list()),
     install: handled(async (request) => {
       const body = await readJson(request)
-      return manager.install(body.path)
+      return manager.install(body.source)
     }),
     remove: handled(async (request) => {
       const body = await readJson(request)

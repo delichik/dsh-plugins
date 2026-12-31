@@ -3,8 +3,9 @@
  *
  * DSH's own skill registry remains the source for published read-only skill
  * summaries. The manager treats the actual files in `<dshHome>/skills` as the
- * authority for ownership and deletion, adds validated local installs there,
- * and never needs to load a skill body.
+ * authority for ownership and deletion, adds validated installs there, and
+ * never needs to load a skill body. Sources are fetched by the official
+ * `skills` package into a temporary directory before the validated copy.
  */
 import { constants as fsConstants } from 'node:fs'
 import {
@@ -14,7 +15,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { parse as parseYaml } from 'yaml'
 import { SkillManagerError } from './errors.js'
-import { downloadGitHubSkill, isRemoteReference } from './remote.js'
+import { parseInstallInput, stageNpxSkills } from './npx.js'
 
 export { SkillManagerError } from './errors.js'
 
@@ -28,9 +29,9 @@ const LEGACY_INVOCATION_KEYS = [
 /** Conservative copy limits: ordinary skills are tiny, but a wrong folder can be enormous. */
 export const COPY_LIMITS = Object.freeze({
   maxSkillFileBytes: 1024 * 1024,
-  maxFiles: 1000,
-  maxTotalBytes: 50 * 1024 * 1024,
-  maxDepth: 16,
+  maxFiles: 20000,
+  maxTotalBytes: 256 * 1024 * 1024,
+  maxDepth: 24,
 })
 
 /**
@@ -139,8 +140,7 @@ export function classifyManagedPath(skillPath, root, platform = process.platform
 export class SkillManager {
   #skills
   #root
-  #homedir
-  #remoteOptions
+  #stageSkills
   #onCatalogChanged
   #queue = Promise.resolve()
 
@@ -150,8 +150,7 @@ export class SkillManager {
     if (typeof options.root !== 'string' || options.root.length === 0) throw new TypeError('A user skill root is required')
     this.#skills = options.skills
     this.#root = path.resolve(options.root)
-    this.#homedir = options.homedir ?? os.homedir()
-    this.#remoteOptions = options.remote ?? {}
+    this.#stageSkills = typeof options.stageSkills === 'function' ? options.stageSkills : stageNpxSkills
     this.#onCatalogChanged = typeof options.onCatalogChanged === 'function' ? options.onCatalogChanged : undefined
   }
 
@@ -202,98 +201,91 @@ export class SkillManager {
   }
 
   /**
-   * Validate and copy a local skill bundle folder or flat `.md` file into the
-   * user root. The source is only read. Staging stays outside the watched root.
+   * Fetch one remote skill through the official skills installer, validate the
+   * staged bundle, and copy it into the user root. The source is only read.
+   * Staging stays outside the watched root and is removed afterwards.
    */
   async install(input) {
-    if (isRemoteReference(input)) {
-      const prepared = await downloadGitHubSkill(input, this.#remoteOptions)
-      try {
-        // The downloaded folder goes through exactly the same validation,
-        // conflict checks, staging, copy limits, and rollback as a local folder.
-        return await this.install(prepared.directory)
-      } finally {
-        await rm(prepared.directory, { recursive: true, force: true }).catch(() => {})
+    const request = parseInstallInput(input)
+    const staged = await this.#stageSkills(request)
+    try {
+      if (staged === null || typeof staged !== 'object' || typeof staged.directory !== 'string') {
+        throw new SkillManagerError('INSTALL_FAILED', 'The skills installer returned an invalid result.', 500)
       }
-    }
-    const sourcePath = normalizeInputPath(input, this.#homedir)
-    return this.#exclusive(async () => {
-      const source = await inspectSource(sourcePath)
-      const { name } = source.parsed
-      const localSkills = await this.#readLocalSkills()
-      const snapshot = await this.#readSnapshot()
-      const target = source.kind === 'directory'
-        ? path.join(this.#root, name)
-        : path.join(this.#root, `${name}.md`)
-      const localExisting = localSkills.get(name)
-      const winner = snapshot.skills.find(skill => (
-        skill.name === name && !classifyManagedPath(skill.path, this.#root).managed
-      ))
-      if (await pathExists(target)) {
-        throw new SkillManagerError('TARGET_EXISTS', `A skill entry already exists at ${target}. Rename the source skill or handle the existing entry before installing again.`, 409, {
-          registered: winner !== undefined,
-          managed: localExisting !== undefined,
-          ...(winner !== undefined && typeof winner.source === 'string' ? { source: winner.source } : {}),
-        })
-      }
-      if (localExisting !== undefined) {
-        throw new SkillManagerError('ALREADY_EXISTS', `A skill named "${name}" is already stored in the user skill directory. Delete that user skill before installing it again.`, 409, {
-          name,
-          source: 'user-dsh',
-          managed: true,
-        })
-      }
-      if (winner !== undefined) {
-        const reported = typeof winner.source === 'string' && winner.source.length > 0 ? winner.source : 'unknown'
-        const source = reported === 'user-dsh' ? 'other' : reported
-        throw new SkillManagerError('ALREADY_EXISTS', `A skill named "${name}" is already available (${source}). Rename the source skill or remove the existing skill before installing again.`, 409, {
-          name,
-          source,
-          managed: false,
-        })
-      }
+      return await this.#exclusive(async () => {
+        const source = await inspectSkillDirectory(staged.directory)
+        const { name } = source.parsed
+        const localSkills = await this.#readLocalSkills()
+        const snapshot = await this.#readSnapshot()
+        const target = path.join(this.#root, name)
+        const localExisting = localSkills.get(name)
+        const winner = snapshot.skills.find(skill => (
+          skill.name === name && !classifyManagedPath(skill.path, this.#root).managed
+        ))
+        if (await pathExists(target)) {
+          throw new SkillManagerError('TARGET_EXISTS', `A skill entry already exists at ${target}. Rename the source skill or handle the existing entry before installing again.`, 409, {
+            registered: winner !== undefined,
+            managed: localExisting !== undefined,
+            ...(winner !== undefined && typeof winner.source === 'string' ? { source: winner.source } : {}),
+          })
+        }
+        if (localExisting !== undefined) {
+          throw new SkillManagerError('ALREADY_EXISTS', `A skill named "${name}" is already stored in the user skill directory. Delete that user skill before installing it again.`, 409, {
+            name,
+            source: 'user-dsh',
+            managed: true,
+          })
+        }
+        if (winner !== undefined) {
+          const reported = typeof winner.source === 'string' && winner.source.length > 0 ? winner.source : 'unknown'
+          const source = reported === 'user-dsh' ? 'other' : reported
+          throw new SkillManagerError('ALREADY_EXISTS', `A skill named "${name}" is already available (${source}). Rename the source skill or remove the existing skill before installing again.`, 409, {
+            name,
+            source,
+            managed: false,
+          })
+        }
 
-      let staging
-      try {
-        await mkdir(path.dirname(this.#root), { recursive: true })
-        staging = await mkdtemp(path.join(path.dirname(this.#root), '.skill-manager-'))
-        const stagedEntry = path.join(staging, source.kind === 'directory' ? 'bundle' : `${name}.md`)
-        if (source.kind === 'directory') {
+        let staging
+        try {
+          await mkdir(path.dirname(this.#root), { recursive: true })
+          staging = await mkdtemp(path.join(path.dirname(this.#root), '.skill-manager-'))
+          const stagedEntry = path.join(staging, 'bundle')
           await mkdir(stagedEntry)
           await copyBundleContents(source.sourceDir, stagedEntry)
-        } else {
-          await copyFile(source.skillFile, stagedEntry, fsConstants.COPYFILE_EXCL)
+          await mkdir(this.#root, { recursive: true })
+          if (await pathExists(target)) {
+            throw new SkillManagerError('TARGET_EXISTS', `A skill entry appeared at ${target} while installing.`, 409)
+          }
+          await rename(stagedEntry, target)
+        } catch (error) {
+          if (error instanceof SkillManagerError) throw error
+          if (isAlreadyPresent(error)) {
+            throw new SkillManagerError('TARGET_EXISTS', `A skill entry already exists at ${target}.`, 409)
+          }
+          throw mapIoError(error, 'INSTALL_FAILED')
+        } finally {
+          if (staging !== undefined) await rm(staging, { recursive: true, force: true }).catch(() => {})
         }
-        await mkdir(this.#root, { recursive: true })
-        if (await pathExists(target)) {
-          throw new SkillManagerError('TARGET_EXISTS', `A skill entry appeared at ${target} while installing.`, 409)
-        }
-        await rename(stagedEntry, target)
-      } catch (error) {
-        if (error instanceof SkillManagerError) throw error
-        if (isAlreadyPresent(error)) {
-          throw new SkillManagerError('TARGET_EXISTS', `A skill entry already exists at ${target}.`, 409)
-        }
-        throw mapIoError(error, 'INSTALL_FAILED')
-      } finally {
-        if (staging !== undefined) await rm(staging, { recursive: true, force: true }).catch(() => {})
-      }
 
-      // Files are committed. Tell the registry that its cached catalog is
-      // stale; the manager's own listing reads the filesystem directly and
-      // does not depend on the preset-scoped provider being visible globally.
-      this.#notifyCatalogChanged()
-      const expectedPath = source.kind === 'directory' ? path.join(target, 'SKILL.md') : target
-      const stored = (await this.#readLocalSkills()).get(name)
-      if (stored === undefined || !samePath(stored.path, expectedPath)) {
-        throw new SkillManagerError('INSTALL_FAILED', 'The skill files were written, but the new user skill could not be listed. Refresh the page and check the user skill directory.', 500)
-      }
-      return {
-        skill: this.#view({ name, source: 'user-dsh' }, stored),
-        synced: true,
-        disabled: stored.invocation.modelInvocable === false && stored.invocation.userInvocable === false,
-      }
-    })
+        // Files are committed. Tell the registry that its cached catalog is
+        // stale; the manager's own listing reads the filesystem directly and
+        // does not depend on the preset-scoped provider being visible globally.
+        this.#notifyCatalogChanged()
+        const expectedPath = path.join(target, 'SKILL.md')
+        const stored = (await this.#readLocalSkills()).get(name)
+        if (stored === undefined || !samePath(stored.path, expectedPath)) {
+          throw new SkillManagerError('INSTALL_FAILED', 'The skill files were written, but the new user skill could not be listed. Refresh the page and check the user skill directory.', 500)
+        }
+        return {
+          skill: this.#view({ name, source: 'user-dsh' }, stored),
+          synced: true,
+          disabled: stored.invocation.modelInvocable === false && stored.invocation.userInvocable === false,
+        }
+      })
+    } finally {
+      await rm(staged.root, { recursive: true, force: true }).catch(() => {})
+    }
   }
 
   /** Permanently remove one skill stored directly in the user-managed root. */
@@ -512,71 +504,32 @@ function frontmatterBoolean(data, key) {
   throw new TypeError(`Frontmatter field "${key}" must be a boolean.`)
 }
 
-function normalizeInputPath(input, homedir) {
-  if (typeof input !== 'string') {
-    throw new SkillManagerError('INVALID_PATH', 'Enter the path of a skill folder or Markdown file.', 400)
-  }
-  let value = input.trim()
-  if (value.length >= 2) {
-    const first = value[0]
-    const last = value[value.length - 1]
-    if ((first === '"' && last === '"') || (first === "'" && last === "'")) value = value.slice(1, -1).trim()
-  }
-  if (value.length === 0) {
-    throw new SkillManagerError('INVALID_PATH', 'Enter the path of a skill folder or Markdown file.', 400)
-  }
-  if (value.includes('\0')) {
-    throw new SkillManagerError('INVALID_PATH', 'The path contains an invalid character.', 400)
-  }
-  if (value === '~') value = homedir
-  else if (value.startsWith('~/') || value.startsWith('~\\')) value = path.join(homedir, value.slice(2))
-  if (!path.isAbsolute(value)) {
-    throw new SkillManagerError('PATH_NOT_ABSOLUTE', 'Enter an absolute path, for example D:\\skills\\my-skill.', 400)
-  }
-  return path.resolve(value)
-}
-
-async function inspectSource(sourcePath) {
+async function inspectSkillDirectory(sourcePath) {
   let info
   try {
     info = await stat(sourcePath)
   } catch (error) {
-    if (isAbsent(error)) throw new SkillManagerError('SOURCE_NOT_FOUND', `No file or folder exists at ${sourcePath}.`, 404)
-    throw new SkillManagerError('SOURCE_UNREADABLE', `The source could not be read: ${errorMessage(error)}`, 400)
+    throw new SkillManagerError('INSTALL_FAILED', `The staged skill folder could not be read: ${errorMessage(error)}`, 500)
   }
-  if (info.isDirectory()) {
-    const skillFile = path.join(sourcePath, 'SKILL.md')
-    let skillInfo
-    try {
-      skillInfo = await lstat(skillFile)
-    } catch (error) {
-      if (isAbsent(error)) {
-        throw new SkillManagerError('SOURCE_MISSING_SKILL', 'This folder does not contain a SKILL.md file at its top level.', 422)
-      }
-      throw new SkillManagerError('SOURCE_UNREADABLE', `SKILL.md could not be read: ${errorMessage(error)}`, 422)
-    }
-    if (skillInfo.isSymbolicLink()) {
-      throw new SkillManagerError('UNSUPPORTED_SYMLINK', 'Symbolic links inside a skill folder are not supported. Replace the link with a regular file or folder.', 422)
-    }
-    if (!skillInfo.isFile()) {
-      throw new SkillManagerError('SOURCE_MISSING_SKILL', 'SKILL.md must be a regular file at the top level of the skill folder.', 422)
-    }
-    const raw = await readSkillSource(skillFile, skillInfo.size)
-    const parsed = parseSkillMarkdown(raw)
-    return { kind: 'directory', sourceDir: sourcePath, skillFile, parsed, raw }
+  if (!info.isDirectory()) {
+    throw new SkillManagerError('INSTALL_FAILED', 'The staged skill is not a folder.', 500)
   }
-  if (info.isFile()) {
-    if (path.extname(sourcePath).toLowerCase() !== '.md') {
-      throw new SkillManagerError('SOURCE_UNSUPPORTED', 'Choose a folder that contains SKILL.md or a single Markdown (.md) skill file.', 422)
-    }
-    if (path.basename(sourcePath).toLowerCase() === 'skill.md') {
-      throw new SkillManagerError('SKILL_FILE_NEEDS_FOLDER', 'Enter the folder that contains SKILL.md, so the whole skill bundle is installed.', 422)
-    }
-    const raw = await readSkillSource(sourcePath, info.size)
-    const parsed = parseSkillMarkdown(raw)
-    return { kind: 'flat', sourceDir: path.dirname(sourcePath), skillFile: sourcePath, parsed, raw }
+  const skillFile = path.join(sourcePath, 'SKILL.md')
+  let skillInfo
+  try {
+    skillInfo = await lstat(skillFile)
+  } catch (error) {
+    throw new SkillManagerError('SOURCE_MISSING_SKILL', 'This folder does not contain a SKILL.md file at its top level.', 422)
   }
-  throw new SkillManagerError('SOURCE_UNSUPPORTED', 'The source must be a skill folder or a Markdown file.', 422)
+  if (skillInfo.isSymbolicLink()) {
+    throw new SkillManagerError('UNSUPPORTED_SYMLINK', 'Symbolic links inside a skill folder are not supported. Replace the link with a regular file or folder.', 422)
+  }
+  if (!skillInfo.isFile()) {
+    throw new SkillManagerError('SOURCE_MISSING_SKILL', 'SKILL.md must be a regular file at the top level of the skill folder.', 422)
+  }
+  const raw = await readSkillSource(skillFile, skillInfo.size)
+  const parsed = parseSkillMarkdown(raw)
+  return { sourceDir: sourcePath, skillFile, parsed }
 }
 
 async function readSkillSource(file, size) {
@@ -627,7 +580,7 @@ async function copyDirectory(sourceDir, destinationDir, state, depth) {
       throw new SkillManagerError('SKILL_TOO_LARGE', `The skill folder contains more than ${COPY_LIMITS.maxFiles} files.`, 413)
     }
     if (state.bytes > COPY_LIMITS.maxTotalBytes) {
-      throw new SkillManagerError('SKILL_TOO_LARGE', 'The skill folder is larger than 50 MiB.', 413)
+      throw new SkillManagerError('SKILL_TOO_LARGE', `The skill folder is larger than ${Math.floor(COPY_LIMITS.maxTotalBytes / (1024 * 1024))} MiB.`, 413)
     }
     await copyFile(from, to, fsConstants.COPYFILE_EXCL)
   }

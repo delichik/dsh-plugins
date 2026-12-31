@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -49,15 +49,30 @@ async function fixture(t, options = {}) {
   const sources = path.join(base, 'sources')
   await mkdir(sources, { recursive: true })
   const registry = options.registry ?? new FakeRegistry()
-  const manager = new SkillManager({
+  const fx = { base, home, userHome, root, sources, registry, stageSource: undefined, lastRequest: undefined, lastStagedRoot: undefined }
+  fx.stageSkills = options.stageSkills ?? (async (request) => {
+    if (fx.stageSource === undefined) throw new Error('No staged source is configured for this test.')
+    const stagedRoot = await mkdtemp(path.join(os.tmpdir(), 'dsh-skill-manager-staged-'))
+    const directory = path.join(stagedRoot, 'skill')
+    await cp(fx.stageSource, directory, { recursive: true })
+    fx.lastRequest = request
+    fx.lastStagedRoot = stagedRoot
+    return { root: stagedRoot, directory, name: path.basename(fx.stageSource), warnings: [] }
+  })
+  fx.manager = new SkillManager({
     skills: registry,
     root,
-    homedir: userHome,
+    stageSkills: fx.stageSkills,
     catalogTimeoutMs: options.catalogTimeoutMs ?? 0,
     catalogPollIntervalMs: options.catalogPollIntervalMs ?? 5,
     onCatalogChanged: options.onCatalogChanged,
   })
-  return { base, home, userHome, root, sources, registry, manager }
+  return fx
+}
+
+function installStaged(fx, directory, input = 'owner/repo --skill demo-skill') {
+  fx.stageSource = directory
+  return fx.manager.install(input)
 }
 
 async function makeBundle(dir, name, extra = '', resources = true) {
@@ -255,72 +270,26 @@ test('manager exposes no skill-content reader', async (t) => {
 })
 
 test('install copies a folder bundle and its resources without touching the source', async (t) => {
-  const { manager, root, sources, home } = await fixture(t)
-  const source = await makeBundle(path.join(sources, 'folder-name-differs'), 'demo-skill', 'whenToUse: When testing installs.\n')
+  const fx = await fixture(t)
+  const source = await makeBundle(path.join(fx.sources, 'folder-name-differs'), 'demo-skill', 'whenToUse: When testing installs.\n')
   const original = await readFile(path.join(source, 'SKILL.md'), 'utf8')
 
-  const result = await manager.install(source)
+  const result = await installStaged(fx, source, 'npx skills add owner/repo --skill demo-skill')
+  assert.deepEqual(fx.lastRequest, { source: 'owner/repo', skills: ['demo-skill'] })
   assert.equal(result.synced, true)
   assert.equal(result.disabled, false)
   assert.deepEqual(result.skill, {
     name: 'demo-skill', source: 'user-dsh', managed: true, format: 'directory',
   })
-  assert.equal(await readFile(path.join(root, 'demo-skill', 'SKILL.md'), 'utf8'), original)
-  assert.equal(await readFile(path.join(root, 'demo-skill', 'references', 'guide.md'), 'utf8'), 'Guide for demo-skill.\n')
-  assert.equal(await readFile(path.join(root, 'demo-skill', 'scripts', 'check.js'), 'utf8'), 'export const ok = true\n')
+  assert.equal(await readFile(path.join(fx.root, 'demo-skill', 'SKILL.md'), 'utf8'), original)
+  assert.equal(await readFile(path.join(fx.root, 'demo-skill', 'references', 'guide.md'), 'utf8'), 'Guide for demo-skill.\n')
+  assert.equal(await readFile(path.join(fx.root, 'demo-skill', 'scripts', 'check.js'), 'utf8'), 'export const ok = true\n')
   assert.equal(await readFile(path.join(source, 'SKILL.md'), 'utf8'), original)
   assert.ok(existsSync(path.join(source, 'references', 'guide.md')))
-  assert.deepEqual((await readdir(home)).filter(name => name.startsWith('.skill-manager-')), [])
+  assert.deepEqual((await readdir(fx.home)).filter(name => name.startsWith('.skill-manager-')), [])
+  assert.equal(existsSync(fx.lastStagedRoot), false, 'the staged download is removed after installing')
 })
 
-test('install copies a flat Markdown skill and respects quoted and tilde paths', async (t) => {
-  const { manager, root, userHome } = await fixture(t)
-  const sourceFile = path.join(userHome, 'flat-source.md')
-  const raw = skillMarkdown('flat-skill', 'user-invocable: false\n')
-  await writeFile(sourceFile, raw)
-  const result = await manager.install(`  "~/flat-source.md"  `)
-  assert.equal(result.disabled, false)
-  assert.deepEqual(result.skill, {
-    name: 'flat-skill', source: 'user-dsh', managed: true, format: 'flat',
-  })
-  assert.equal(await readFile(path.join(root, 'flat-skill.md'), 'utf8'), raw)
-  assert.ok(existsSync(sourceFile))
-})
-
-test('install rejects invalid paths and sources with actionable codes', async (t) => {
-  const { manager, sources, base } = await fixture(t)
-  await assert.rejects(manager.install('   '), expectCode('INVALID_PATH'))
-  await assert.rejects(manager.install(42), expectCode('INVALID_PATH'))
-  await assert.rejects(manager.install('relative\\skill'), expectCode('PATH_NOT_ABSOLUTE'))
-  await assert.rejects(manager.install('bad\0path'), expectCode('INVALID_PATH'))
-  await assert.rejects(manager.install(path.join(base, 'does-not-exist')), expectCode('SOURCE_NOT_FOUND'))
-
-  const emptyDir = path.join(sources, 'empty')
-  await mkdir(emptyDir)
-  await assert.rejects(manager.install(emptyDir), expectCode('SOURCE_MISSING_SKILL'))
-
-  const textFile = path.join(sources, 'notes.txt')
-  await writeFile(textFile, 'not a skill')
-  await assert.rejects(manager.install(textFile), expectCode('SOURCE_UNSUPPORTED'))
-
-  const directSkillFile = await makeBundle(path.join(sources, 'direct'), 'direct-skill', '', false)
-  await assert.rejects(manager.install(path.join(directSkillFile, 'SKILL.md')), expectCode('SKILL_FILE_NEEDS_FOLDER'))
-
-  const invalidBundles = [
-    ['missing-fields', '---\nname: missing-fields\n---\nbody\n', 'MISSING_FIELDS'],
-    ['bad-name', '---\nname: Bad Name\ndescription: nope\n---\nbody\n', 'INVALID_NAME'],
-    ['bad-yaml', '---\nname: [nope\n---\nbody\n', 'INVALID_YAML'],
-    ['bad-legacy-key', '---\nname: bad-legacy-key\ndescription: nope\nuserInvocable: false\n---\nbody\n', 'LEGACY_INVOCATION_KEY'],
-    ['bad-invocation', '---\nname: bad-invocation\ndescription: nope\nuser-invocable: maybe\n---\nbody\n', 'INVALID_INVOCATION'],
-  ]
-  for (const [folder, content, code] of invalidBundles) {
-    const dir = path.join(sources, folder)
-    await mkdir(dir)
-    await writeFile(path.join(dir, 'SKILL.md'), content)
-    await assert.rejects(manager.install(dir), expectCode(code))
-  }
-  assert.equal(existsSync(path.join(base, 'home', 'skills')), false, 'validation failures create nothing')
-})
 
 test('install refuses name conflicts and existing targets without overwriting', async (t) => {
   const existing = {
@@ -328,9 +297,10 @@ test('install refuses name conflicts and existing targets without overwriting', 
     source: 'bundled', provider: 'filesystem', path: path.join('C:\\bundled', 'builtin-name', 'SKILL.md'), content: 'old',
   }
   const registry = new FakeRegistry([existing])
-  const { manager, root, sources } = await fixture(t, { registry })
+  const fx = await fixture(t, { registry })
+  const { root, sources } = fx
   const source = await makeBundle(path.join(sources, 'builtin-source'), 'builtin-name')
-  await assert.rejects(manager.install(source), (error) => {
+  await assert.rejects(installStaged(fx, source), (error) => {
     assert.equal(error.code, 'ALREADY_EXISTS')
     assert.deepEqual(error.details, { name: 'builtin-name', source: 'bundled', managed: false })
     return true
@@ -339,7 +309,7 @@ test('install refuses name conflicts and existing targets without overwriting', 
 
   await makeBundle(path.join(root, 'taken-name'), 'taken-name')
   const takenSource = await makeBundle(path.join(sources, 'taken-source'), 'taken-name')
-  await assert.rejects(manager.install(takenSource), (error) => {
+  await assert.rejects(installStaged(fx, takenSource), (error) => {
     assert.equal(error.code, 'TARGET_EXISTS')
     assert.equal(error.details.registered, false)
     assert.equal(error.details.managed, true)
@@ -348,9 +318,9 @@ test('install refuses name conflicts and existing targets without overwriting', 
   assert.match(await readFile(path.join(root, 'taken-name', 'SKILL.md'), 'utf8'), /Follow these steps/)
 
   const freshSource = await makeBundle(path.join(sources, 'fresh-source'), 'fresh-name')
-  const first = await manager.install(freshSource)
+  const first = await installStaged(fx, freshSource)
   assert.equal(first.skill.name, 'fresh-name')
-  await assert.rejects(manager.install(freshSource), expectCode('TARGET_EXISTS'))
+  await assert.rejects(installStaged(fx, freshSource), expectCode('TARGET_EXISTS'))
 
   // A non-standard folder name can win in the registry while our exact target is still absent.
   const nonStandard = path.join(root, 'folder-with-another-name')
@@ -360,7 +330,7 @@ test('install refuses name conflicts and existing targets without overwriting', 
     provider: 'filesystem', path: path.join(nonStandard, 'SKILL.md'), content: 'Body.',
   })
   const managedSource = await makeBundle(path.join(sources, 'managed-source'), 'managed-elsewhere')
-  await assert.rejects(manager.install(managedSource), (error) => {
+  await assert.rejects(installStaged(fx, managedSource), (error) => {
     assert.equal(error.code, 'ALREADY_EXISTS')
     assert.deepEqual(error.details, { name: 'managed-elsewhere', source: 'user-dsh', managed: true })
     return true
@@ -368,20 +338,50 @@ test('install refuses name conflicts and existing targets without overwriting', 
   assert.equal(existsSync(path.join(root, 'managed-elsewhere')), false)
 })
 
+test('install validates staged frontmatter and surfaces installer failures', async (t) => {
+  const fx = await fixture(t)
+  const invalidBundles = [
+    ['missing-fields', '---\nname: missing-fields\n---\nbody\n', 'MISSING_FIELDS'],
+    ['bad-name', '---\nname: Bad Name\ndescription: nope\n---\nbody\n', 'INVALID_NAME'],
+    ['bad-yaml', '---\nname: [nope\n---\nbody\n', 'INVALID_YAML'],
+    ['bad-legacy-key', '---\nname: bad-legacy-key\ndescription: nope\nuserInvocable: false\n---\nbody\n', 'LEGACY_INVOCATION_KEY'],
+    ['bad-invocation', '---\nname: bad-invocation\ndescription: nope\nuser-invocable: maybe\n---\nbody\n', 'INVALID_INVOCATION'],
+  ]
+  for (const [folder, content, code] of invalidBundles) {
+    const dir = path.join(fx.sources, folder)
+    await mkdir(dir)
+    await writeFile(path.join(dir, 'SKILL.md'), content)
+    await assert.rejects(installStaged(fx, dir), expectCode(code), folder)
+    assert.equal(existsSync(fx.lastStagedRoot), false, 'a refused staged skill is cleaned up')
+  }
+  assert.equal(existsSync(path.join(fx.home, 'skills')), false, 'validation failures create nothing')
+
+  const failing = await fixture(t, {
+    stageSkills: async () => { throw new SkillManagerError('NPX_SKILL_NOT_FOUND', 'No matching skills.', 404) },
+  })
+  await assert.rejects(failing.manager.install('owner/repo --skill missing'), expectCode('NPX_SKILL_NOT_FOUND'))
+
+  const broken = await fixture(t, {
+    stageSkills: async () => ({ root: path.join(failing.base, 'not-a-stage'), directory: path.join(failing.base, 'missing-stage') }),
+  })
+  await assert.rejects(broken.manager.install('owner/repo'), expectCode('INSTALL_FAILED'))
+})
+
 test('install enforces the instruction-file size limit', async (t) => {
-  const { manager, sources, root } = await fixture(t)
-  const source = path.join(sources, 'oversized')
+  const fx = await fixture(t)
+  const source = path.join(fx.sources, 'oversized')
   await mkdir(source)
   const padding = 'x'.repeat(1024 * 1024)
   await writeFile(path.join(source, 'SKILL.md'), skillMarkdown('oversized') + padding)
-  await assert.rejects(manager.install(source), expectCode('SKILL_TOO_LARGE'))
-  assert.equal(existsSync(root), false)
+  await assert.rejects(installStaged(fx, source), expectCode('SKILL_TOO_LARGE'))
+  assert.equal(existsSync(fx.root), false)
+  assert.equal(existsSync(fx.lastStagedRoot), false)
 })
 
 test('install rejects symbolic links, rolls back, and cleans staging', async (t) => {
-  const { manager, sources, root, home } = await fixture(t)
-  const source = await makeBundle(path.join(sources, 'linked-skill'), 'linked-skill')
-  const outside = path.join(sources, 'outside.txt')
+  const fx = await fixture(t)
+  const source = await makeBundle(path.join(fx.sources, 'linked-skill'), 'linked-skill')
+  const outside = path.join(fx.sources, 'outside.txt')
   await writeFile(outside, 'outside')
   try {
     await symlink(outside, path.join(source, 'linked.txt'), 'file')
@@ -392,28 +392,30 @@ test('install rejects symbolic links, rolls back, and cleans staging', async (t)
     }
     throw error
   }
-  await assert.rejects(manager.install(source), expectCode('UNSUPPORTED_SYMLINK'))
-  assert.equal(existsSync(path.join(root, 'linked-skill')), false)
-  assert.deepEqual((await readdir(home)).filter(name => name.startsWith('.skill-manager-')), [])
+  await assert.rejects(installStaged(fx, source), expectCode('UNSUPPORTED_SYMLINK'))
+  assert.equal(existsSync(path.join(fx.root, 'linked-skill')), false)
+  assert.deepEqual((await readdir(fx.home)).filter(name => name.startsWith('.skill-manager-')), [])
+  assert.equal(existsSync(fx.lastStagedRoot), false)
   assert.equal(await readFile(outside, 'utf8'), 'outside')
 })
 
 test('concurrent installs of the same skill allow exactly one winner', async (t) => {
-  const { manager, sources, root } = await fixture(t)
-  const source = await makeBundle(path.join(sources, 'race'), 'race-skill')
-  const results = await Promise.allSettled([manager.install(source), manager.install(source)])
+  const fx = await fixture(t)
+  const source = await makeBundle(path.join(fx.sources, 'race'), 'race-skill')
+  fx.stageSource = source
+  const results = await Promise.allSettled([fx.manager.install('owner/repo --skill race-skill'), fx.manager.install('owner/repo --skill race-skill')])
   assert.equal(results.filter(result => result.status === 'fulfilled').length, 1)
   const rejected = results.find(result => result.status === 'rejected')
   assert.ok(rejected.reason instanceof SkillManagerError)
   assert.ok(['TARGET_EXISTS', 'ALREADY_EXISTS'].includes(rejected.reason.code))
-  assert.ok(existsSync(path.join(root, 'race-skill', 'SKILL.md')))
+  assert.ok(existsSync(path.join(fx.root, 'race-skill', 'SKILL.md')))
 })
 
 test('install returns a compact filesystem-confirmed result without betting on the global catalog', async (t) => {
   const registry = new FakeRegistry()
   const fx = await fixture(t, { registry })
   const source = await makeBundle(path.join(fx.sources, 'watched'), 'watched-skill', 'disable-model-invocation: true\nuser-invocable: false\n')
-  const result = await fx.manager.install(source)
+  const result = await installStaged(fx, source)
   assert.equal(result.synced, true)
   assert.equal(result.disabled, true)
   assert.deepEqual(result.skill, {
@@ -433,13 +435,13 @@ test('install and remove signal the catalog to invalidate only after committed m
   })
   const source = await makeBundle(path.join(fx.sources, 'signal'), 'signal-skill')
 
-  await assert.rejects(fx.manager.install(path.join(fx.sources, 'missing')), expectCode('SOURCE_NOT_FOUND'))
+  await assert.rejects(fx.manager.install(''), expectCode('INVALID_SOURCE'))
   assert.deepEqual(signals, [], 'failed validation does not invalidate the catalog')
 
-  await fx.manager.install(source)
+  await installStaged(fx, source)
   assert.equal(signals.length, 1, 'a successful install signals once')
   assert.equal(existsSync(path.join(fx.root, 'signal-skill', 'SKILL.md')), true, 'files exist before the signal')
-  await assert.rejects(fx.manager.install(source), expectCode('TARGET_EXISTS'))
+  await assert.rejects(installStaged(fx, source), expectCode('TARGET_EXISTS'))
   assert.equal(signals.length, 1, 'a refused overwrite does not signal again')
 
   const pathToSkill = path.join(fx.root, 'signal-skill', 'SKILL.md')
@@ -463,7 +465,7 @@ test('a failing invalidation listener never turns a committed install or removal
     },
   })
   const source = await makeBundle(path.join(fx.sources, 'resilient'), 'resilient-skill')
-  const installed = await fx.manager.install(source)
+  const installed = await installStaged(fx, source)
   assert.equal(installed.skill.name, 'resilient-skill')
   assert.equal(installed.synced, true)
   assert.equal(signals, 1)

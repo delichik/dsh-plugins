@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-skill-manager",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "description": "Installs and removes user-level DeepSeek Harness skills from a Settings page.",
   "license": "MIT",
@@ -16,7 +16,7 @@
     "index.js",
     "manager.js",
     "errors.js",
-    "remote.js",
+    "npx.js",
     "routes.js",
     "client.js",
     "cordis.patch.yml",
@@ -28,6 +28,7 @@
     "dsh": "^0.4.0-alpha.1"
   },
   "dependencies": {
+    "skills": "1.13.1",
     "yaml": "^2.4.2"
   },
   "dsh": {

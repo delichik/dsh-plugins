@@ -14,7 +14,7 @@
  */
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -41,6 +41,22 @@ let ctx
 let watcher
 const routes = new Map()
 const effectCleanups = []
+const stagedBySource = new Map()
+const stageRoots = []
+
+async function stageFrom(folder) {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'dsh-skill-manager-stage-'))
+  const directory = path.join(root, '.agents', 'skills', path.basename(folder))
+  await cp(folder, directory, { recursive: true })
+  stageRoots.push(root)
+  return { root, directory }
+}
+
+async function stageSkills(request) {
+  const folder = stagedBySource.get(request.source)
+  if (folder === undefined) throw new Error(`No fake source is staged for ${request.source}`)
+  return stageFrom(folder)
+}
 
 function skillMarkdown(name, description, extra = '') {
   return `---\nname: ${name}\ndescription: ${description}\n${extra}---\n\n# ${name}\n\nInstructions for the real registry integration check.\n`
@@ -114,7 +130,7 @@ try {
     effect(setup) { effectCleanups.push(setup()) },
     logger: { error() {} },
   }
-  plugin.apply(fakeCtx)
+  plugin.apply(fakeCtx, { stageSkills })
   assert.deepEqual([...routes.keys()].sort(), Object.values(ROUTES).sort())
   const expectedRoot = path.join(tempHome, 'skills')
 
@@ -163,7 +179,8 @@ try {
   )
   await writeSkill(path.join(bundleSource, 'SKILL.md'), sourceBody)
   await writeSkill(path.join(bundleSource, 'references', 'guide.md'), 'Bundled reference for the integration skill.\n')
-  const installed = await call(ROUTES.install, 'POST', { path: bundleSource })
+  stagedBySource.set('example/first', bundleSource)
+  const installed = await call(ROUTES.install, 'POST', { source: 'npx skills add example/first --skill real-integration-skill' })
   assert.equal(installed.status, 200, JSON.stringify(installed.json))
   assert.equal(installed.json.ok, true)
   assert.equal(installed.json.synced, true)
@@ -191,74 +208,45 @@ try {
   console.log('PASS compact catalog marks the installed skill manageable while DSH still loads it')
 
   // A second install cannot overwrite it.
-  const duplicate = await call(ROUTES.install, 'POST', { path: bundleSource })
+  const duplicate = await call(ROUTES.install, 'POST', { source: 'npx skills add example/first --skill real-integration-skill' })
   assert.equal(duplicate.status, 409)
   assert.equal(duplicate.json.error.code, 'TARGET_EXISTS')
 
   // Invalid input is rejected without touching the catalog.
   const invalidSource = path.join(sources, 'invalid-source')
   await writeSkill(path.join(invalidSource, 'SKILL.md'), '---\nname: Not Valid\ndescription: nope\n---\nbody\n')
-  const invalid = await call(ROUTES.install, 'POST', { path: invalidSource })
+  stagedBySource.set('example/invalid', invalidSource)
+  const invalid = await call(ROUTES.install, 'POST', { source: 'example/invalid' })
   assert.equal(invalid.status, 422)
   assert.equal(invalid.json.error.code, 'INVALID_NAME')
   assert.equal((await call(ROUTES.catalog)).json.skills.length, 2)
-  const relative = await call(ROUTES.install, 'POST', { path: 'relative\\path' })
-  assert.equal(relative.status, 400)
-  assert.equal(relative.json.error.code, 'PATH_NOT_ABSOLUTE')
+  const local = await call(ROUTES.install, 'POST', { source: 'relative\\path' })
+  assert.equal(local.status, 422)
+  assert.equal(local.json.error.code, 'LOCAL_SOURCE_UNSUPPORTED')
+  const option = await call(ROUTES.install, 'POST', { source: 'npx skills add example/first --all' })
+  assert.equal(option.status, 400)
+  assert.equal(option.json.error.code, 'UNSUPPORTED_OPTION')
   console.log('PASS duplicate and invalid installs are rejected without side effects')
 
-  // Install a flat Markdown skill as well.
-  const flatFile = path.join(sources, 'flat-origin.md')
-  const flatBody = skillMarkdown('real-flat-skill', 'A flat Markdown skill.', 'user-invocable: false\n')
-  await writeFile(flatFile, flatBody)
-  const flat = await call(ROUTES.install, 'POST', { path: flatFile })
-  assert.equal(flat.status, 200, JSON.stringify(flat.json))
-  assert.equal(flat.json.synced, true)
-  assert.deepEqual(flat.json.skill, {
-    name: 'real-flat-skill', source: 'user-dsh', managed: true, format: 'flat',
-  })
-  assert.equal(await readFile(path.join(expectedRoot, 'real-flat-skill.md'), 'utf8'), flatBody)
-  assert.equal((await ctx.skills.get('real-flat-skill')).name, 'real-flat-skill')
-  assert.equal((await call(ROUTES.catalog)).json.skills.length, 3)
-  console.log('PASS flat Markdown skill installs and loads through the real registry')
-
-  // Delete the managed folder and flat file; the real catalog must reflect both.
+  // Delete the managed folder; the real catalog must reflect it.
   const removeDir = await call(ROUTES.remove, 'POST', { name: 'real-integration-skill' })
   assert.equal(removeDir.status, 200, JSON.stringify(removeDir.json))
   assert.deepEqual(removeDir.json, { ok: true, name: 'real-integration-skill', removed: true, synced: true })
   assert.equal(existsSync(path.join(expectedRoot, 'real-integration-skill')), false)
   assert.equal(existsSync(path.join(bundleSource, 'SKILL.md')), true)
-  const removeFlat = await call(ROUTES.remove, 'POST', { name: 'real-flat-skill' })
-  assert.equal(removeFlat.status, 200, JSON.stringify(removeFlat.json))
-  assert.equal(removeFlat.json.synced, true)
-  assert.equal(existsSync(path.join(expectedRoot, 'real-flat-skill.md')), false)
   const finalCatalog = await call(ROUTES.catalog)
   assert.deepEqual(finalCatalog.json.skills.map(skill => skill.name), ['real-bundled-skill'])
   assert.equal(await ctx.skills.get('real-integration-skill'), undefined)
   assert.deepEqual((await readdir(path.join(tempHome))).filter(name => name.startsWith('.skill-manager-')), [])
   assert.equal(unexpected.length, 0)
-  console.log('PASS folder and flat deletions refresh the real registry without a filesystem watcher; cleanup left no staging files')
+  console.log('PASS managed deletions refresh the real registry without a filesystem watcher; cleanup left no staging files')
 
-  // Remote flow: a fake GitHub response stands in for the network, while the
-  // downloaded folder goes through the real manager, watcher, registry, and routes.
+  // Standalone manager flow: a fake npx staging step stands in for the network,
+  // while the staged folder goes through the real manager, registry, and routes.
   const remoteBody = skillMarkdown('remote-demo', 'A fake GitHub skill for the real registry check.')
-  const remoteBytes = Buffer.byteLength(remoteBody)
-  const fakeGitHub = async (url) => {
-    const target = new URL(url)
-    if (target.origin === 'https://api.github.com' && target.pathname === '/repos/example/remote-demo') {
-      return Response.json({ default_branch: 'main' })
-    }
-    if (target.origin === 'https://api.github.com' && target.pathname === '/repos/example/remote-demo/git/trees/main') {
-      return Response.json({
-        sha: 'fake-tree', truncated: false,
-        tree: [{ path: 'skills/remote-demo/SKILL.md', mode: '100644', type: 'blob', sha: 'fake-blob', size: remoteBytes }],
-      })
-    }
-    if (target.origin === 'https://raw.githubusercontent.com' && target.pathname === '/example/remote-demo/main/skills/remote-demo/SKILL.md') {
-      return new Response(remoteBody, { status: 200 })
-    }
-    throw new Error(`unexpected fake GitHub request: ${url}`)
-  }
+  const remoteSource = path.join(sources, 'remote-source')
+  await writeSkill(path.join(remoteSource, 'SKILL.md'), remoteBody)
+  stagedBySource.set('example/remote-demo', remoteSource)
   // The standalone manager below is not mounted through apply(), so give the
   // test its own registration-scoped invalidate() for the same real registry.
   let invalidateForRemoteInstall = () => {}
@@ -274,9 +262,9 @@ try {
     skills: ctx.skills,
     root: expectedRoot,
     onCatalogChanged: () => { invalidateForRemoteInstall() },
-    remote: { fetch: fakeGitHub },
+    stageSkills,
   })
-  const remoteResult = await remoteManager.install('https://github.com/example/remote-demo')
+  const remoteResult = await remoteManager.install('example/remote-demo --skill remote-demo')
   assert.equal(remoteResult.synced, true)
   assert.equal(remoteResult.disabled, false)
   assert.deepEqual(remoteResult.skill, {
@@ -291,8 +279,8 @@ try {
   assert.equal(remoteRemoved.status, 200, JSON.stringify(remoteRemoved.json))
   assert.equal(remoteRemoved.json.synced, true)
   assert.equal(existsSync(path.join(expectedRoot, 'remote-demo')), false)
-  assert.equal((await readdir(os.tmpdir())).filter(name => name.startsWith('dsh-skill-manager-github-')).length, 0)
-  console.log('PASS fake GitHub link downloads one skill, refreshes the real registry without a watcher, and deletes cleanly')
+  for (const root of stageRoots) assert.equal(existsSync(root), false, `staging cleaned: ${root}`)
+  console.log('PASS staged install refreshes the real registry without a watcher and deletes cleanly')
   console.log('REAL_REGISTRY_INTEGRATION_OK')
 } catch (error) {
   process.exitCode = 1

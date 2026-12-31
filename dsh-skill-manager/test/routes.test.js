@@ -19,8 +19,8 @@ function stubManager(overrides = {}) {
       calls.push(['list'])
       return { root: 'C:\\Users\\tester\\.dsh\\skills', rootExists: true, complete: true, skills: [] }
     },
-    async install(sourcePath) {
-      calls.push(['install', sourcePath])
+    async install(source) {
+      calls.push(['install', source])
       return { skill: { name: 'installed-skill', managed: true }, synced: true }
     },
     async remove(name) {
@@ -54,7 +54,7 @@ test('catalog, install, and delete handlers wrap manager results without exposin
     ok: true, root: 'C:\\Users\\tester\\.dsh\\skills', rootExists: true, complete: true, skills: [],
   })
 
-  const install = await handlers.install(jsonRequest(ROUTES.install, { path: 'D:\\skills\\alpha' }))
+  const install = await handlers.install(jsonRequest(ROUTES.install, { source: 'owner/repo --skill alpha' }))
   assert.equal(install.status, 200)
   assert.deepEqual(await install.json(), { ok: true, skill: { name: 'installed-skill', managed: true }, synced: true })
 
@@ -62,7 +62,7 @@ test('catalog, install, and delete handlers wrap manager results without exposin
   assert.equal(removed.status, 200)
   assert.deepEqual(await removed.json(), { ok: true, name: 'alpha', removed: true, synced: true })
 
-  assert.deepEqual(calls, [['list'], ['install', 'D:\\skills\\alpha'], ['remove', 'alpha']])
+  assert.deepEqual(calls, [['list'], ['install', 'owner/repo --skill alpha'], ['remove', 'alpha']])
 })
 
 test('expected manager failures keep their status, code, and message', async () => {
@@ -78,7 +78,7 @@ test('expected manager failures keep their status, code, and message', async () 
   })
   const handlers = createRouteHandlers(manager)
 
-  const conflict = await handlers.install(jsonRequest(ROUTES.install, { path: 'D:\\alpha' }))
+  const conflict = await handlers.install(jsonRequest(ROUTES.install, { source: 'owner/repo --skill alpha' }))
   assert.equal(conflict.status, 409)
   assert.deepEqual(await conflict.json(), {
     ok: false,
@@ -122,7 +122,7 @@ test('POST routes validate media type, JSON, shape, and size before calling the 
   assert.equal(wrongType.status, 415)
   assert.equal((await wrongType.json()).error.code, 'INVALID_REQUEST')
 
-  const malformed = await handlers.install(jsonRequest(ROUTES.install, '{"path":'))
+  const malformed = await handlers.install(jsonRequest(ROUTES.install, '{"source":'))
   assert.equal(malformed.status, 400)
   assert.equal((await malformed.json()).error.code, 'INVALID_REQUEST')
 
@@ -130,7 +130,7 @@ test('POST routes validate media type, JSON, shape, and size before calling the 
   assert.equal(array.status, 400)
   assert.equal((await array.json()).error.code, 'INVALID_REQUEST')
 
-  const oversized = await handlers.install(jsonRequest(ROUTES.install, { path: 'x'.repeat(20 * 1024) }))
+  const oversized = await handlers.install(jsonRequest(ROUTES.install, { source: 'x'.repeat(20 * 1024) }))
   assert.equal(oversized.status, 413)
   assert.equal((await oversized.json()).error.code, 'INVALID_REQUEST')
 

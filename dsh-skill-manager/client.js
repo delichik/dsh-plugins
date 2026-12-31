@@ -19,8 +19,8 @@ window.__ModuleLoader__.load({
     const zh = {
       title: '技能管理',
       installTitle: '安装 skill',
-      installLabel: '来源',
-      installPlaceholder: 'D:\\skills\\my-skill 或 GitHub 链接',
+      installLabel: 'npx 命令或来源',
+      installPlaceholder: 'npx skills add <仓库> [--skill <名称>]',
       installButton: '安装',
       installing: '正在安装…',
       installSuccess: '已安装「{name}」。',
@@ -59,15 +59,20 @@ window.__ModuleLoader__.load({
       cancel: '取消',
       confirmDelete: '确认删除',
       deleteSuccess: '已删除「{name}」。',
-      err_INVALID_PATH: '请填写 skill 文件夹或 .md 文件的路径。',
-      err_PATH_NOT_ABSOLUTE: '请填写完整的绝对路径，例如 D:\\skills\\my-skill。',
-      err_SOURCE_NOT_FOUND: '未找到该路径，请检查文件或文件夹是否存在。',
       err_SOURCE_UNREADABLE: '无法读取来源，请检查访问权限。',
       err_SOURCE_MISSING_SKILL: '该文件夹顶层缺少 SKILL.md。',
-      err_SOURCE_UNSUPPORTED: '仅支持含 SKILL.md 的文件夹或单个 .md 文件。',
-      err_SKILL_FILE_NEEDS_FOLDER: '请填写包含 SKILL.md 的文件夹路径，不要填 SKILL.md 文件本身。',
+      err_SOURCE_UNSUPPORTED: '仅支持含 SKILL.md 的文件夹。',
       err_UNSUPPORTED_SYMLINK: 'skill 文件夹包含符号链接，暂不支持安装。',
-      err_SKILL_TOO_LARGE: 'skill 过大：最多 1000 个文件、总计 50 MiB，说明文件不超过 1 MiB。',
+      err_SKILL_TOO_LARGE: 'skill 过大：最多 20000 个文件、总计 256 MiB，说明文件不超过 1 MiB。',
+      err_INVALID_SOURCE: '请输入 npx skills add 命令或远程来源。',
+      err_LOCAL_SOURCE_UNSUPPORTED: '只支持远程来源，不再支持本机路径或文件夹。',
+      err_UNSUPPORTED_COMMAND: '只支持 npx skills add 命令。',
+      err_UNSUPPORTED_OPTION: '暂不支持参数 {option}，请去掉后重试。',
+      err_NPX_INSTALL_FAILED: '安装失败：{reason}',
+      err_NPX_SKILL_NOT_FOUND: '该来源没有找到指定的 skill。',
+      err_NPX_AMBIGUOUS_SKILL: '匹配到多个同名 skill，请写完整名称。',
+      err_NPX_MULTIPLE_SKILLS: '该来源包含多个 skill：{candidates}。请在命令里加 --skill 名称 后重试。',
+      err_NPX_NO_SKILLS: '该来源没有可安装的 skill。',
       err_MISSING_FRONTMATTER: 'SKILL.md 须以 YAML frontmatter 开头，用 --- 作起止标记。',
       err_INVALID_FRONTMATTER: 'YAML frontmatter 无效。',
       err_UNCLOSED_FRONTMATTER: 'YAML frontmatter 缺少结尾的 ---。',
@@ -92,27 +97,13 @@ window.__ModuleLoader__.load({
       err_NETWORK_ERROR: '无法连接 DSH，请确认应用仍在运行。',
       err_HTTP_ERROR: '请求失败，请稍后重试。',
       err_UNKNOWN: '操作失败，请稍后重试。',
-      err_INVALID_GITHUB_URL: 'GitHub 链接格式不正确，请使用仓库链接或 /tree/分支/目录 链接。',
-      err_UNSUPPORTED_REMOTE_URL: '仅支持公开的 GitHub 仓库（github.com）。其他来源请先下载到本机，再填入本机路径。',
-      err_REMOTE_NOT_FOUND: '未找到 GitHub 仓库，请检查地址；暂不支持私有仓库。',
-      err_REMOTE_REF_NOT_FOUND: '未找到链接中的分支、标签或目录。请检查链接，并确认仓库公开。',
-      err_REMOTE_RATE_LIMITED: 'GitHub 请求次数受限，请等几分钟再试。',
-      err_REMOTE_UNAVAILABLE: '无法连接 GitHub，请检查网络或代理。',
-      err_REMOTE_INVALID_RESPONSE: 'GitHub 返回了无法识别的数据，请稍后重试。',
-      err_REMOTE_NO_SKILL: '仓库中未找到 SKILL.md，请确认链接指向包含 skill 的仓库或目录。',
-      err_REMOTE_PATH_NOT_FOUND: '链接指向的目录中没有 SKILL.md，请指向 skill 所在文件夹。',
-      err_REMOTE_AMBIGUOUS_SKILL: '仓库包含多个 skill：{candidates}。请给出指向其中一个文件夹的 /tree/分支/目录 链接。',
-      err_REMOTE_FILE_FAILED: '无法从 GitHub 下载「{path}」，请稍后重试。',
-      err_REMOTE_TOO_LARGE: '远程 skill 超出限制：最多 1000 个文件、总计 50 MiB，SKILL.md 不超过 1 MiB。',
-      err_REMOTE_UNSAFE_PATH: '远程仓库包含不安全的文件路径，已拒绝安装。',
-      err_REMOTE_UNSUPPORTED_ENTRY: '远程 skill 包含 Git 子模块，暂不支持安装。',
     }
 
     const en = {
       title: 'Skill manager',
       installTitle: 'Install skill',
-      installLabel: 'Source',
-      installPlaceholder: 'D:\\skills\\my-skill or a GitHub URL',
+      installLabel: 'npx command or source',
+      installPlaceholder: 'npx skills add <repo> [--skill <name>]',
       installButton: 'Install',
       installing: 'Installing…',
       installSuccess: 'Installed "{name}".',
@@ -151,15 +142,20 @@ window.__ModuleLoader__.load({
       cancel: 'Cancel',
       confirmDelete: 'Confirm deletion',
       deleteSuccess: 'Deleted "{name}".',
-      err_INVALID_PATH: 'Enter the path of a skill folder or .md file.',
-      err_PATH_NOT_ABSOLUTE: 'Enter a full absolute path, for example D:\\skills\\my-skill.',
-      err_SOURCE_NOT_FOUND: 'No file or folder exists at this path.',
       err_SOURCE_UNREADABLE: 'Could not read the source. Check the access permissions.',
       err_SOURCE_MISSING_SKILL: 'This folder has no SKILL.md at its top level.',
-      err_SOURCE_UNSUPPORTED: 'Only a folder containing SKILL.md or a single .md file is supported.',
-      err_SKILL_FILE_NEEDS_FOLDER: 'Enter the path of the folder containing SKILL.md, not the file itself.',
+      err_SOURCE_UNSUPPORTED: 'Only a folder containing SKILL.md is supported.',
       err_UNSUPPORTED_SYMLINK: 'The skill folder contains a symbolic link, which is not supported.',
-      err_SKILL_TOO_LARGE: 'The skill is too large: at most 1000 files and 50 MiB in total, with instructions at most 1 MiB.',
+      err_SKILL_TOO_LARGE: 'The skill is too large: at most 20000 files and 256 MiB in total, with instructions at most 1 MiB.',
+      err_INVALID_SOURCE: 'Enter an npx skills add command or a remote source.',
+      err_LOCAL_SOURCE_UNSUPPORTED: 'Only remote sources are supported. Local paths and folders are no longer accepted.',
+      err_UNSUPPORTED_COMMAND: 'Only npx skills add commands are supported.',
+      err_UNSUPPORTED_OPTION: 'The option {option} is not supported here. Remove it and try again.',
+      err_NPX_INSTALL_FAILED: 'Installation failed: {reason}',
+      err_NPX_SKILL_NOT_FOUND: 'No matching skill was found in this source.',
+      err_NPX_AMBIGUOUS_SKILL: 'The skill name matches more than one skill. Use the full name.',
+      err_NPX_MULTIPLE_SKILLS: 'This source contains multiple skills: {candidates}. Add --skill <name> and try again.',
+      err_NPX_NO_SKILLS: 'This source has no installable skill.',
       err_MISSING_FRONTMATTER: 'SKILL.md must begin with YAML frontmatter delimited by ---.',
       err_INVALID_FRONTMATTER: 'The YAML frontmatter is invalid.',
       err_UNCLOSED_FRONTMATTER: 'The YAML frontmatter is missing its closing ---.',
@@ -184,20 +180,6 @@ window.__ModuleLoader__.load({
       err_NETWORK_ERROR: 'Could not reach DSH. Check that the app is still running.',
       err_HTTP_ERROR: 'The request failed. Please try again later.',
       err_UNKNOWN: 'The operation failed. Please try again later.',
-      err_INVALID_GITHUB_URL: 'Invalid GitHub URL. Use a repository URL or a /tree/<branch>/<folder> URL.',
-      err_UNSUPPORTED_REMOTE_URL: 'Only public GitHub repository URLs (github.com) are supported. For other sources, download the skill first and enter the local path.',
-      err_REMOTE_NOT_FOUND: 'GitHub repository not found. Check the URL; private repositories are not supported.',
-      err_REMOTE_REF_NOT_FOUND: 'The branch, tag, or folder in the URL was not found. Check the URL and that the repository is public.',
-      err_REMOTE_RATE_LIMITED: 'GitHub is rate limiting requests. Wait a few minutes and try again.',
-      err_REMOTE_UNAVAILABLE: 'Could not reach GitHub. Check the network or proxy settings.',
-      err_REMOTE_INVALID_RESPONSE: 'GitHub returned data that could not be recognized. Please try again later.',
-      err_REMOTE_NO_SKILL: 'No SKILL.md was found in this repository. Check that the URL points to a repository or folder with a skill.',
-      err_REMOTE_PATH_NOT_FOUND: 'The folder in the URL does not contain SKILL.md. Point the URL to the skill folder.',
-      err_REMOTE_AMBIGUOUS_SKILL: 'This repository contains multiple skills: {candidates}. Use a /tree/<branch>/<folder> URL for one of them.',
-      err_REMOTE_FILE_FAILED: 'Could not download "{path}" from GitHub. Try again later.',
-      err_REMOTE_TOO_LARGE: 'The remote skill is too large: at most 1000 files and 50 MiB in total, with SKILL.md at most 1 MiB.',
-      err_REMOTE_UNSAFE_PATH: 'The remote repository contains an unsafe file path; installation was refused.',
-      err_REMOTE_UNSUPPORTED_ENTRY: 'The remote skill contains a Git submodule, which is not supported.',
     }
 
     const CSS = `
@@ -986,12 +968,15 @@ window.__ModuleLoader__.load({
           canonical: details.canonical ?? 'the current key',
         })
       }
-      if (code === 'REMOTE_AMBIGUOUS_SKILL') {
-        const candidates = Array.isArray(details?.candidates) ? details.candidates.join(', ') : ''
-        return t('err_REMOTE_AMBIGUOUS_SKILL', { candidates })
+      if (code === 'NPX_INSTALL_FAILED') {
+        return t('err_NPX_INSTALL_FAILED', { reason: typeof error?.message === 'string' ? error.message : '' })
       }
-      if (code === 'REMOTE_FILE_FAILED') {
-        return t('err_REMOTE_FILE_FAILED', { path: typeof details?.path === 'string' ? details.path : '' })
+      if (code === 'NPX_MULTIPLE_SKILLS') {
+        const candidates = Array.isArray(details?.candidates) ? details.candidates.join(', ') : ''
+        return t('err_NPX_MULTIPLE_SKILLS', { candidates })
+      }
+      if (code === 'UNSUPPORTED_OPTION') {
+        return t('err_UNSUPPORTED_OPTION', { option: typeof details?.option === 'string' ? details.option : '' })
       }
       const key = `err_${code}`
       const translated = t(key)
@@ -1115,7 +1100,7 @@ window.__ModuleLoader__.load({
       const [refreshing, setRefreshing] = useState(false)
       const [flash, setFlash] = useState(null)
       const [listNotice, setListNotice] = useState(null)
-      const [installPath, setInstallPath] = useState('')
+      const [installSource, setInstallSource] = useState('')
       const [installing, setInstalling] = useState(false)
       const [installFeedback, setInstallFeedback] = useState(null)
       const [query, setQuery] = useState('')
@@ -1263,10 +1248,10 @@ window.__ModuleLoader__.load({
         setFlash(null)
         let feedback = null
         try {
-          const result = await requestJson('install', { method: 'POST', body: { path: installPath } })
+          const result = await requestJson('install', { method: 'POST', body: { source: installSource } })
           if (!mounted.current) return
           const name = result.skill.name
-          setInstallPath('')
+          setInstallSource('')
           const sync = syncRef.current
           sync.installs.set(name, result.skill)
           setCatalog(current => (
@@ -1395,7 +1380,7 @@ window.__ModuleLoader__.load({
               id: inputId,
               className: 'dsh-sm-input',
               type: 'text',
-              value: installPath,
+              value: installSource,
               placeholder: t('installPlaceholder'),
               spellCheck: false,
               autoComplete: 'off',
@@ -1403,7 +1388,7 @@ window.__ModuleLoader__.load({
               'aria-describedby': installErrorId,
               disabled: installing,
               onChange: (event) => {
-                setInstallPath(event.target.value)
+                setInstallSource(event.target.value)
                 if (installFeedback !== null && installFeedback.tone === 'error') setInstallFeedback(null)
               },
             }),

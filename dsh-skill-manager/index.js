@@ -13,7 +13,7 @@ export const inject = ['skills', 'connection']
 
 const INVALIDATION_PROVIDER = 'skill-manager'
 
-export function apply(ctx) {
+export function apply(ctx, config = {}) {
   // The filesystem provider's host watcher is allowed to lag behind a write or
   // miss an event on a particular machine. Its registry cache is otherwise
   // only cleared by a provider, so borrow the public registration-scoped
@@ -34,6 +34,7 @@ export function apply(ctx) {
   const manager = new SkillManager({
     skills: ctx.skills,
     root: resolveUserSkillRoot(),
+    ...(typeof config.stageSkills === 'function' ? { stageSkills: config.stageSkills } : {}),
     onCatalogChanged: () => { invalidateCatalog() },
   })
   const handlers = createRouteHandlers(manager, {
